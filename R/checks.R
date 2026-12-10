@@ -42,6 +42,8 @@ check_composition <- function(Y, allow_zeros = FALSE, arg = "Y") {
     stop("Some rows of `", arg, "` are all zero.", call. = FALSE)
   }
   if (is.null(colnames(Y))) colnames(Y) <- paste0("p", seq_len(ncol(Y)))
+  blank <- is.na(colnames(Y)) | colnames(Y) == ""
+  colnames(Y)[blank] <- paste0("p", which(blank))
   sums <- rowSums(Y)
   if (all(abs(sums - 100) < 1e-4)) {
     message("Every row of `", arg, "` sums to 100, so the parts were ",

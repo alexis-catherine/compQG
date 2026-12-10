@@ -48,7 +48,7 @@
 #' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
 #' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
 #'
-#' # From a fitted model: plug in the posterior means. summary() does this
+#' # From a fitted model: plug in the posterior means. compQG() does this
 #' # for every posterior draw instead, which also gives intervals.
 #' \donttest{
 #' set.seed(1)
@@ -113,15 +113,28 @@ to_proportion_scale <- function(mu, VA, VR, basis,
 # `gmax_ref` fixes the arbitrary sign of the leading eigenvector.
 comp_summaries <- function(mu, V, basis, prop_method = "exact",
                            n_mc = 5000, gmax_ref = NULL,
-                           fixed_variance = "exclude", coords = FALSE) {
+                           fixed_variance = "exclude", coords = FALSE,
+                           logratios = NULL, fixed_share = FALSE) {
   D <- nrow(basis)
   parts <- rownames(basis)
   if (is.null(parts)) parts <- paste0("p", seq_len(D))
   VA <- V$animal
   VP <- Reduce(`+`, V)               # sum of all components
-  if (fixed_variance == "include") VP <- VP + fixed_effect_cov(mu, ncol(basis))
   pr <- pair_index(D)
   pair_lab <- paste0(parts[pr[, 1]], "/", parts[pr[, 2]])
+  # Share of each log-ratio's variance explained by the covariates
+  # (a marginal R2). Including fixed-effect variance in V_P would lower each
+  # log-ratio heritability by exactly this fraction.
+  r2_fixed <- NULL
+  if (fixed_share || fixed_variance == "include") {
+    VF <- fixed_effect_cov(mu, ncol(basis))
+    if (fixed_share) {
+      TF <- variation_matrix(VF, basis)[pr]
+      r2_fixed <- TF / (TF + variation_matrix(VP, basis)[pr])
+      names(r2_fixed) <- paste0("R2_fixed_logratio[", pair_lab, "]")
+    }
+    if (fixed_variance == "include") VP <- VP + VF
+  }
 
   # Heritability of each pairwise log-ratio log(y_i / y_j)
   TP <- variation_matrix(VP, basis)[pr]
@@ -157,8 +170,10 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 
   c(h2_min = min(ev), h2_max = max(ev),
     gmax_share = eg$values[1] / sum(eg$values),
-    h2_lr, prop_other, gmax, h2_prop, rG_prop,
-    if (coords) coord_h2(VA, VP, basis))
+    h2_lr, prop_other, r2_fixed, gmax, h2_prop, rG_prop,
+    if (coords) coord_summaries(VA, VP, basis),
+    if (!is.null(logratios)) logratio_summaries(VA, VP, basis, logratios,
+                                                skip_h2 = names(h2_lr)))
 }
 
 #' Posterior distribution of compositional genetic summaries
@@ -192,7 +207,7 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 #'
 #' The `"exact"` proportion-scale summaries use Monte Carlo draws, so they
 #' change slightly from run to run unless the seed is fixed. The seed used
-#' is stored in the result and printed by `summary()`.
+#' is stored in the result and printed by [compQG()].
 #'
 #' @param fit A `comp_animal` object.
 #' @param prop_method Back-transformation method for the proportion scale.
@@ -204,6 +219,13 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 #'   is left out of the phenotypic variance; `"include"` to count it. With
 #'   `by`, the variance between group means is never included, because each
 #'   group is summarised separately.
+#'
+#'   Whichever you choose, a model with covariates also reports
+#'   `R2_fixed_logratio[a/b]`: the share of each log-ratio's phenotypic
+#'   variance explained by the covariates (a marginal R-squared, after
+#'   Nakagawa and Schielzeth 2013). Counting fixed-effect variance lowers
+#'   that log-ratio's heritability by exactly this fraction, so it shows
+#'   how much the choice matters without fitting twice.
 #' @param coords If `TRUE`, also report `h2_coord[contrast]`, the
 #'   heritability of each ilr coordinate, labelled by the contrast it
 #'   represents. Unlike every other summary this depends on the basis, so
@@ -212,6 +234,21 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 #'   basis, only the first coordinate (the first part against all the
 #'   others) is free of the order of the parts; its heritability equals that
 #'   of the first part's centred log-ratio. A warning says so.
+#'
+#'   Also reports `rG_coord[contrast1 ~ contrast2]`, the genetic correlation
+#'   between each pair of coordinates. Balances are log-ratios of
+#'   geometric means, so these correlations are free of the unit-sum
+#'   constraint that distorts `rG_prop`; they do depend on which balances
+#'   you chose.
+#' @param logratios Optional character vector of log-ratios to report,
+#'   whatever basis was used, such as `c("fat/water", "prot/water")`. Each
+#'   is `"numerator/denominator"`; a side with several parts joined by `+`
+#'   means their geometric mean, so `"fat+prot/lcts"` is
+#'   log(g(fat, prot) / lcts). Adds `rG_logratio[a ~ b]`, the genetic
+#'   correlation between each pair, and `h2_logratio[...]` for any that are
+#'   not already among the pairwise log-ratios. Like the coordinates, these
+#'   are free of the unit-sum constraint, but they do not depend on the
+#'   basis.
 #' @param seed Seed for the Monte Carlo draws. With `NULL`, a seed is
 #'   chosen at random and reported. The random number stream of your
 #'   session is left as it was.
@@ -221,10 +258,13 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 comp_posterior <- function(fit, prop_method = c("exact", "delta"),
                            n_draws = NULL, n_mc = 5000, seed = NULL,
                            fixed_variance = c("exclude", "include"),
-                           coords = FALSE) {
+                           coords = FALSE, logratios = NULL) {
   if (!inherits(fit, "comp_animal")) {
     stop("`fit` must come from fit_comp_animal().", call. = FALSE)
   }
+  fixed_share <- length(fit$covariates) > 0
+  lr_weights <- if (is.null(logratios)) NULL else
+    parse_logratios(logratios, rownames(fit$basis))
   prop_method <- match.arg(prop_method)
   fixed_variance <- match.arg(fixed_variance)
   if (coords && !isTRUE(fit$user_basis)) {
@@ -277,14 +317,16 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
     }
     if (!by_groups) {
       return(comp_summaries(mu_all, V, basis, prop_method, n_mc,
-                            gmax_ref[[1]], fixed_variance, coords))
+                            gmax_ref[[1]], fixed_variance, coords,
+                            lr_weights, fixed_share))
     }
     # One set of summaries per group, then the genetic correlations of each
     # log-ratio between groups.
     per_group <- lapply(levels_by, function(l) {
       x <- comp_summaries(mu_all[fit$groups == l, , drop = FALSE],
                           group_covariances(V, l, fit), basis, prop_method,
-                          n_mc, gmax_ref[[l]], fixed_variance, coords)
+                          n_mc, gmax_ref[[l]], fixed_variance, coords,
+                          lr_weights, fixed_share)
       names(x) <- paste0(l, ":", names(x))
       x
     })
@@ -348,12 +390,76 @@ fixed_effect_cov <- function(mu, k) {
   crossprod(M) / nrow(mu)
 }
 
-# Heritability of each ilr coordinate, named by the contrast it represents
-# (internal). Only meaningful for a basis chosen on purpose.
-coord_h2 <- function(VA, VP, basis) {
-  x <- diag(VA) / diag(VP)
+# Heritability of each ilr coordinate and genetic correlation between each
+# pair, named by the contrasts they represent (internal). Only meaningful
+# for a basis chosen on purpose.
+coord_summaries <- function(VA, VP, basis) {
   lab <- attr(basis, "contrasts")
   if (is.null(lab)) lab <- contrast_labels(basis)
-  names(x) <- paste0("h2_coord[", lab, "]")
-  x
+  contrast_summaries(VA, VP, diag(ncol(basis)), lab, "coord")
+}
+
+# h2 and pairwise rG of the log-contrasts in the columns of `W`, which holds
+# their weights on the ilr coordinates (internal). Rows of h2 whose names
+# are in `skip_h2` are left out (they are already reported).
+contrast_summaries <- function(VA, VP, W, labels, what, skip_h2 = NULL) {
+  GA <- crossprod(W, VA %*% W)
+  GP <- crossprod(W, VP %*% W)
+  h2 <- diag(GA) / diag(GP)
+  names(h2) <- paste0("h2_", what, "[", labels, "]")
+  h2 <- h2[!names(h2) %in% skip_h2]
+  m <- ncol(W)
+  if (m < 2) return(h2)
+  pr <- pair_index(m)
+  rG <- stats::cov2cor(GA)[pr]
+  names(rG) <- paste0("rG_", what, "[", labels[pr[, 1]], " ~ ",
+                      labels[pr[, 2]], "]")
+  c(h2, rG)
+}
+
+# Log-ratios named by the user (internal). The clr weights (a D x m matrix
+# with columns summing to zero) are turned into weights on the ilr
+# coordinates, since a log-contrast c'clr(y) equals (B'c)'z.
+logratio_summaries <- function(VA, VP, basis, weights, skip_h2 = NULL) {
+  W <- crossprod(basis, weights)
+  contrast_summaries(VA, VP, W, colnames(weights), "logratio", skip_h2)
+}
+
+# Parse log-ratios like "fat/water" or "fat+prot / lcts" into clr weights
+# (internal): 1/r on each of the r numerator parts, -1/s on each of the s
+# denominator parts, so each column is log(g(numerator) / g(denominator)).
+parse_logratios <- function(logratios, parts) {
+  if (!is.character(logratios) || length(logratios) == 0 || anyNA(logratios)) {
+    stop("`logratios` must be a character vector such as ",
+         'c("fat/water", "prot/water").', call. = FALSE)
+  }
+  labels <- gsub("\\s+", "", logratios)
+  if (anyDuplicated(labels)) {
+    stop("`logratios` has duplicates.", call. = FALSE)
+  }
+  W <- vapply(labels, function(x) {
+    sides <- strsplit(x, "/", fixed = TRUE)[[1]]
+    if (length(sides) != 2 || any(sides == "")) {
+      stop("Write each log-ratio as \"numerator/denominator\", for example ",
+           '"fat/water" or "fat+prot/lcts"; got "', x, '".', call. = FALSE)
+    }
+    num <- strsplit(sides[1], "+", fixed = TRUE)[[1]]
+    den <- strsplit(sides[2], "+", fixed = TRUE)[[1]]
+    unknown <- setdiff(c(num, den), parts)
+    if (length(unknown)) {
+      stop("Unknown part(s) in `logratios`: ",
+           paste(unknown, collapse = ", "), ". The parts are ",
+           paste(parts, collapse = ", "), ".", call. = FALSE)
+    }
+    if (length(intersect(num, den)) || anyDuplicated(c(num, den))) {
+      stop('Each part may appear only once in a log-ratio; got "', x, '".',
+           call. = FALSE)
+    }
+    w <- stats::setNames(numeric(length(parts)), parts)
+    w[num] <- 1 / length(num)
+    w[den] <- -1 / length(den)
+    w
+  }, numeric(length(parts)))
+  W <- matrix(W, nrow = length(parts), dimnames = list(parts, labels))
+  W
 }

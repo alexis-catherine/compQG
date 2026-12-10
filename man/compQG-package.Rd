@@ -2,7 +2,6 @@
 % Please edit documentation in R/compQG-package.R
 \docType{package}
 \name{compQG-package}
-\alias{compQG}
 \alias{compQG-package}
 \title{compQG: quantitative genetics of compositional traits}
 \description{
@@ -22,8 +21,9 @@ A typical workflow:
 \enumerate{
 \item Check and prepare the composition: \code{\link[=replace_zeros]{replace_zeros()}} if there are zeros.
 \item Fit the model: \code{\link[=fit_comp_animal]{fit_comp_animal()}}.
-\item Summarise it: \code{summary()} on the fit, or \code{\link[=comp_posterior]{comp_posterior()}} for the
-full posterior of each summary.
+\item Summarise it: \code{\link[=compQG]{compQG()}} for heritabilities and genetic correlations,
+\code{summary()} for the MCMCglmm model on the ilr scale, or
+\code{\link[=comp_posterior]{comp_posterior()}} for the full posterior of each summary.
 }
 
 \code{\link[=simulate_comp]{simulate_comp()}} generates data with known parameters, for examples,

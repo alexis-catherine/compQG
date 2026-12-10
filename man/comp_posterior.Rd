@@ -11,7 +11,8 @@ comp_posterior(
   n_mc = 5000,
   seed = NULL,
   fixed_variance = c("exclude", "include"),
-  coords = FALSE
+  coords = FALSE,
+  logratios = NULL
 )
 }
 \arguments{
@@ -32,7 +33,14 @@ session is left as it was.}
 heritabilities, where variance explained by covariates and group means
 is left out of the phenotypic variance; \code{"include"} to count it. With
 \code{by}, the variance between group means is never included, because each
-group is summarised separately.}
+group is summarised separately.
+
+Whichever you choose, a model with covariates also reports
+\code{R2_fixed_logratio[a/b]}: the share of each log-ratio's phenotypic
+variance explained by the covariates (a marginal R-squared, after
+Nakagawa and Schielzeth 2013). Counting fixed-effect variance lowers
+that log-ratio's heritability by exactly this fraction, so it shows
+how much the choice matters without fitting twice.}
 
 \item{coords}{If \code{TRUE}, also report \code{h2_coord[contrast]}, the
 heritability of each ilr coordinate, labelled by the contrast it
@@ -41,7 +49,23 @@ it is only meaningful when you chose the basis on purpose: balances
 from \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}, or your own basis. With the default pivot
 basis, only the first coordinate (the first part against all the
 others) is free of the order of the parts; its heritability equals that
-of the first part's centred log-ratio. A warning says so.}
+of the first part's centred log-ratio. A warning says so.
+
+Also reports \code{rG_coord[contrast1 ~ contrast2]}, the genetic correlation
+between each pair of coordinates. Balances are log-ratios of
+geometric means, so these correlations are free of the unit-sum
+constraint that distorts \code{rG_prop}; they do depend on which balances
+you chose.}
+
+\item{logratios}{Optional character vector of log-ratios to report,
+whatever basis was used, such as \code{c("fat/water", "prot/water")}. Each
+is \code{"numerator/denominator"}; a side with several parts joined by \code{+}
+means their geometric mean, so \code{"fat+prot/lcts"} is
+log(g(fat, prot) / lcts). Adds \code{rG_logratio[a ~ b]}, the genetic
+correlation between each pair, and \code{h2_logratio[...]} for any that are
+not already among the pairwise log-ratios. Like the coordinates, these
+are free of the unit-sum constraint, but they do not depend on the
+basis.}
 }
 \value{
 A \link[coda:mcmc]{coda::mcmc} object with one column per summary. The seed is
@@ -80,5 +104,5 @@ evaluated at the model intercept.
 
 The \code{"exact"} proportion-scale summaries use Monte Carlo draws, so they
 change slightly from run to run unless the seed is fixed. The seed used
-is stored in the result and printed by \code{summary()}.
+is stored in the result and printed by \code{\link[=compQG]{compQG()}}.
 }

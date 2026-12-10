@@ -148,7 +148,7 @@ simulate_comp <- function(pedigree, params = comp_params(), counts = NULL,
     C <- t(vapply(seq_len(n), function(i) rmultinom(1, depth[i], Y[i, ]),
                   numeric(ncol(Y))))
     colnames(C) <- colnames(Y)
-    Y <- replace_zeros(closure(C), delta)
+    Y <- suppressMessages(replace_zeros(closure(C), delta))
   }
   colnames(Y) <- names(params$centre)
   out <- data.frame(animal = ped$animal[keep], Y, stringsAsFactors = FALSE)

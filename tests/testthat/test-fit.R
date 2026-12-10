@@ -9,20 +9,35 @@ test_that("fit_comp_animal() runs and summarises", {
   expect_s3_class(fit, "comp_animal")
   expect_output(print(fit), "Compositional animal model")
 
-  s <- summary(fit, n_mc = 500)
-  expect_s3_class(s, "summary.comp_animal")
+  s <- compQG(fit, n_mc = 500)
+  expect_s3_class(s, "compQG_summary")
   expect_true(all(c("h2_logratio[p1/p2]", "h2_prop[p3]", "rG_prop[p1/p3]")
                   %in% s$parameter))
   h2 <- s[grepl("^h2_", s$parameter), ]
   expect_true(all(h2$estimate > 0 & h2$estimate < 1))
 
   # the seed is reported, and reusing it reproduces the summary exactly
-  s2 <- summary(fit, n_mc = 500, seed = attr(s, "seed"))
+  s2 <- compQG(fit, n_mc = 500, seed = attr(s, "seed"))
   expect_equal(s2$estimate, s$estimate)
   expect_output(print(s), paste0("seed ", attr(s, "seed")))
+  # rows are printed in sections, each with a short explanation
+  expect_output(print(s), "Range of heritability")
+  expect_output(print(s), "forced by the unit sum")
+  expect_equal(compQG:::summary_section(c("h2_min", "gmax[p1]",
+    "h2_logratio[p1/p2]", "h2_logratio[p1+p2/p3]", "rG_F_M[p1/p2]",
+    "rG_coord[a / b ~ c / d]", "prop_batch_logratio[p1/p2]")),
+    c("range", "gmax", "logratio", "user_logratio", "cross", "coord",
+      "other"))
+  # summary() is MCMCglmm's own summary, plus a key to the coordinates
+  sm <- summary(fit)
+  expect_s3_class(sm, "summary.MCMCglmm")
+  expect_output(print(sm), "G-structure")
+  expect_output(print(sm), "z1 = p1 / p2\\+p3")
+  expect_output(print(sm), "compQG\\(fit\\)")
+  expect_false(any(grepl("G-structure", capture.output(print(s)))))
   # the user's random number stream is left untouched
   set.seed(1); a <- runif(1)
-  set.seed(1); invisible(summary(fit, n_mc = 100)); b <- runif(1)
+  set.seed(1); invisible(compQG(fit, n_mc = 100)); b <- runif(1)
   expect_equal(a, b)
 
   expect_error(fit_comp_animal(dat, parts = c("p1", "nope"), pedigree = ped),
@@ -62,7 +77,21 @@ test_that("covariates: proportion-scale summaries average over the data", {
   bt <- to_proportion_scale(pred, V$animal, V$units, fit$basis, n_mc = 2e4)
   expect_equal(unname(bt$mean), unname(colMeans(dat[c("p1", "p2", "p3")])),
                tolerance = 0.05)
-  expect_s3_class(summary(fit, n_mc = 200), "summary.comp_animal")
+  s <- compQG(fit, n_mc = 200)
+  expect_s3_class(s, "compQG_summary")
+  # share of variance explained by the covariate, and the exact link
+  # between the two fixed_variance conventions
+  expect_true("R2_fixed_logratio[p1/p2]" %in% s$parameter)
+  expect_output(print(s), "Covariates explain")
+  post_ex <- comp_posterior(fit, prop_method = "delta", seed = 1)
+  post_in <- comp_posterior(fit, prop_method = "delta", seed = 1,
+                            fixed_variance = "include")
+  cols <- paste0("[", c("p1/p2", "p1/p3", "p2/p3"), "]")
+  expect_equal(unname(post_in[, paste0("h2_logratio", cols)]),
+               unname(post_ex[, paste0("h2_logratio", cols)] *
+                        (1 - post_ex[, paste0("R2_fixed_logratio", cols)])))
+  # x has a large effect on z1 here, so the share is clearly above zero
+  expect_gt(median(post_ex[, "R2_fixed_logratio[p1/p2]"]), 0.2)
 })
 
 test_that("extra random effects and repeated records are supported", {
@@ -74,7 +103,7 @@ test_that("extra random effects and repeated records are supported", {
   fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3"), pedigree = ped,
                          random = "batch", nitt = 600, burnin = 100, thin = 5)
   expect_equal(fit$components, c("animal", "batch", "units"))
-  s <- summary(fit, n_mc = 200)
+  s <- compQG(fit, n_mc = 200)
   expect_true("prop_batch_logratio[p1/p2]" %in% s$parameter)
   # shares of variance cannot add to more than 1
   h2 <- s$estimate[s$parameter == "h2_logratio[p1/p2]"]
@@ -115,7 +144,7 @@ test_that("`by` fits group-specific matrices and cross-group correlations", {
   expect_equal(fit$components, c("animal", "units:F", "units:M"))
   expect_equal(unname(fit$dims), c(4, 2, 2))
   expect_output(print(fit), "Groups \\(sex\\): F \\(120\\), M \\(120\\)")
-  s <- summary(fit, n_mc = 200)
+  s <- compQG(fit, n_mc = 200)
   expect_true(all(c("F:h2_logratio[p1/p2]", "M:h2_prop[p3]",
                     "rG_F_M[p1/p2]") %in% s$parameter))
   rg <- s$estimate[grepl("^rG_F_M", s$parameter)]
@@ -175,28 +204,36 @@ test_that("coords = TRUE reports coordinate h2 for a chosen basis", {
                          nitt = 600, burnin = 100, thin = 5)
   expect_true(fit$user_basis)
   expect_equal(rownames(fit$basis), parts)
-  expect_no_warning(s <- summary(fit, n_mc = 100, seed = 1, coords = TRUE))
+  expect_no_warning(s <- compQG(fit, n_mc = 100, seed = 1, coords = TRUE))
   expect_true(all(c("h2_coord[p3 / p1+p2]", "h2_coord[p1 / p2]")
                   %in% s$parameter))
+  expect_true("rG_coord[p3 / p1+p2 ~ p1 / p2]" %in% s$parameter)
   h <- s$estimate[grepl("^h2_coord", s$parameter)]
   expect_true(all(h > 0 & h < 1))
   # off by default, and the other rows are unchanged by asking for it
-  s0 <- summary(fit, n_mc = 100, seed = 1)
+  s0 <- compQG(fit, n_mc = 100, seed = 1)
   expect_false(any(grepl("^h2_coord", s0$parameter)))
   expect_equal(s0$estimate, s$estimate[match(s0$parameter, s$parameter)])
 
   # default basis: a warning
   fit_d <- fit_comp_animal(dat, parts, ped, nitt = 600, burnin = 100, thin = 5)
   expect_false(fit_d$user_basis)
-  expect_warning(summary(fit_d, n_mc = 100, coords = TRUE), "pivot basis")
+  expect_warning(compQG(fit_d, n_mc = 100, coords = TRUE), "pivot basis")
 
   # with `by`, one set per group
   dat$sex <- rep(c("F", "M"), length.out = nrow(dat))
   fit_s <- fit_comp_animal(dat, parts, ped, basis = B, by = "sex",
                            nitt = 600, burnin = 100, thin = 5)
-  s_s <- summary(fit_s, n_mc = 100, coords = TRUE)
+  s_s <- compQG(fit_s, n_mc = 100, coords = TRUE)
   expect_true(all(c("F:h2_coord[p1 / p2]", "M:h2_coord[p3 / p1+p2]")
                   %in% s_s$parameter))
+
+  # named log-ratios work with any basis, and with `by`
+  s_l <- compQG(fit_d, n_mc = 100, logratios = c("p1/p3", "p2/p3"))
+  expect_true("rG_logratio[p1/p3 ~ p2/p3]" %in% s_l$parameter)
+  s_ls <- compQG(fit_s, n_mc = 100, logratios = c("p1/p3", "p1+p2/p3"))
+  expect_true(all(c("F:rG_logratio[p1/p3 ~ p1+p2/p3]",
+                    "M:h2_logratio[p1+p2/p3]") %in% s_ls$parameter))
 })
 
 test_that("birth-year-like covariates fit, and bad data gets clear errors", {

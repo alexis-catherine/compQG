@@ -69,7 +69,7 @@ set.seed(1)
 to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
 to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
 
-# From a fitted model: plug in the posterior means. summary() does this
+# From a fitted model: plug in the posterior means. compQG() does this
 # for every posterior draw instead, which also gives intervals.
 \donttest{
 set.seed(1)

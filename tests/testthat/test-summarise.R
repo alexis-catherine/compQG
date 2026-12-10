@@ -68,10 +68,14 @@ test_that("coordinate h2 is diag(VA) / diag(VP), labelled by contrast", {
   rownames(partition) <- c("a", "b", "c", "d")
   B <- comp_sbp_basis(partition)
   VA <- diag(c(0.2, 0.1, 0.3)); VP <- VA + diag(0.5, 3)
-  h <- coord_h2(VA, VP, B)
-  expect_equal(unname(h), c(0.2 / 0.7, 0.1 / 0.6, 0.3 / 0.8))
-  expect_equal(names(h), c("h2_coord[a+b / c+d]", "h2_coord[a / b]",
-                           "h2_coord[c / d]"))
+  VA[1, 2] <- VA[2, 1] <- 0.05
+  h <- coord_summaries(VA, VP, B)
+  expect_equal(unname(h[1:3]), c(0.2 / 0.7, 0.1 / 0.6, 0.3 / 0.8))
+  expect_equal(names(h)[1:3], c("h2_coord[a+b / c+d]", "h2_coord[a / b]",
+                                "h2_coord[c / d]"))
+  # pairwise genetic correlations between the coordinates
+  expect_equal(names(h)[4], "rG_coord[a+b / c+d ~ a / b]")
+  expect_equal(unname(h[4:6]), c(0.05 / sqrt(0.2 * 0.1), 0, 0))
 })
 
 test_that("the first pivot coordinate's h2 is the clr h2 of the first part", {
@@ -83,10 +87,42 @@ test_that("the first pivot coordinate's h2 is the clr h2 of the first part", {
   # pivot basis with the other parts in a different order
   B2 <- comp_ilr_basis(4, parts = parts[c(1, 4, 2, 3)])
   B2 <- B2[parts, ]
-  h_a <- coord_h2(tp$VA, tp$VA + tp$VR, tp$basis)
-  h_b <- coord_h2(t(B2) %*% C_A %*% B2, t(B2) %*% C_P %*% B2, B2)
+  h_a <- coord_summaries(tp$VA, tp$VA + tp$VR, tp$basis)
+  h_b <- coord_summaries(t(B2) %*% C_A %*% B2, t(B2) %*% C_P %*% B2, B2)
   expect_equal(unname(h_a[1]), clr_h2)
   expect_equal(unname(h_b[1]), clr_h2)
   # later coordinates depend on the order
   expect_false(isTRUE(all.equal(unname(h_a[2]), unname(h_b[2]))))
+})
+
+test_that("named log-ratios: h2 and rG are basis-free and match the clr", {
+  tp <- comp_params(c(0.5, 0.3, 0.15, 0.05), structure = "pleio")
+  parts <- rownames(tp$basis)
+  W <- compQG:::parse_logratios(c("p1/p4", "p2 / p4", "p1+p2/p3"), parts)
+  expect_equal(colnames(W), c("p1/p4", "p2/p4", "p1+p2/p3"))
+  expect_equal(unname(W[, 3]), c(0.5, 0.5, -1, 0))
+  VP <- tp$VA + tp$VR
+  a <- compQG:::logratio_summaries(tp$VA, VP, tp$basis, W)
+  # by hand on the clr scale
+  C_A <- tp$basis %*% tp$VA %*% t(tp$basis)
+  G <- t(W) %*% C_A %*% W
+  expect_equal(unname(a["rG_logratio[p1/p4 ~ p2/p4]"]),
+               G[1, 2] / sqrt(G[1, 1] * G[2, 2]))
+  # the same under another basis
+  Q <- qr.Q(qr(matrix(c(2, 1, 0, 1, 3, 1, 0, 1, 4), 3)))
+  B2 <- tp$basis %*% Q
+  b <- compQG:::logratio_summaries(t(Q) %*% tp$VA %*% Q, t(Q) %*% VP %*% Q,
+                                   B2, W)
+  expect_equal(a, b)
+  # pairwise ones already reported are not repeated
+  s <- compQG:::comp_summaries(tp$mu, list(animal = tp$VA, units = tp$VR),
+                               tp$basis, "delta", logratios = W)
+  expect_equal(sum(names(s) == "h2_logratio[p1/p4]"), 1)
+  expect_true("h2_logratio[p1+p2/p3]" %in% names(s))
+  expect_equal(unname(s["h2_logratio[p1+p2/p3]"]),
+               unname(a["h2_logratio[p1+p2/p3]"]))
+
+  expect_error(compQG:::parse_logratios("p1-p2", parts), "numerator/denominator")
+  expect_error(compQG:::parse_logratios("p1/p9", parts), "Unknown part")
+  expect_error(compQG:::parse_logratios("p1+p2/p2", parts), "only once")
 })

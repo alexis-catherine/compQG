@@ -133,7 +133,7 @@ maternal \emph{genetic} effect is not available here.
 
 The default chain is short, for a first look. For results to report, run
 longer and thin more (for example \verb{nitt = 203000, thin = 200}), and
-check the effective sample sizes in \code{summary()}.
+check the effective sample sizes in \code{\link[=compQG]{compQG()}}.
 }
 \examples{
 \donttest{

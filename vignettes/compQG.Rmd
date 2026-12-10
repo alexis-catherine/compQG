@@ -119,12 +119,24 @@ heritabilities up and genetic correlations toward zero.
 
 ## 4. Summaries
 
-`summary()` gives the posterior median, a 95% credible interval and the
-effective sample size of every summary:
+`compQG()` gives the main results: the posterior median, a 95% credible
+interval and the effective sample size of each summary, printed in
+sections that each start with a line saying what its rows mean. The
+object itself is one data frame with every row, for your own tables and
+plots:
 
 ```{r summary}
-s <- summary(fit, n_mc = 500, seed = 1)
+s <- compQG(fit, n_mc = 500, seed = 1)
 s
+```
+
+`summary(fit)` is MCMCglmm's own summary of the model on the ilr scale:
+DIC, the genetic and residual covariance matrices of the coordinates
+`z1`, `z2`, ..., and the fixed effects with pMCMC, followed by a key to
+which contrast each coordinate is. Those numbers depend on the basis.
+
+```{r mcmcglmm-summary}
+summary(fit)
 ```
 
 How to read the rows:
@@ -136,7 +148,8 @@ How to read the rows:
 | `gmax_share`, `gmax[part]` | Share of genetic variance along the leading genetic direction, and its loadings |
 | `h2_prop[part]` | Heritability of the proportion of that part |
 | `rG_prop[a/b]` | Genetic correlation between the proportions of two parts |
-| `h2_coord[a+b / c]` | Only with `coords = TRUE`: heritability of one ilr coordinate (section 8) |
+| `h2_coord[a+b / c]`, `rG_coord[x ~ y]` | Only with `coords = TRUE`: heritability of one ilr coordinate, and genetic correlation between two (section 8) |
+| `rG_logratio[a/c ~ b/c]` | Only with `logratios = ...`: genetic correlation between two log-ratios you name (below) |
 
 Proportion-scale summaries use Monte Carlo draws. The seed is printed so
 the numbers can be reproduced exactly; pass `seed` as above to fix it.
@@ -154,6 +167,26 @@ absolute terms, so its proportion-scale heritability can be low even when
 the log-ratios involving it are clearly heritable. Neither answer is wrong:
 they describe different traits. Report the scale that matches your
 biological question.
+
+### Do two parts shift together genetically?
+
+`rG_prop` answers this for the percentages as measured, but part of any
+correlation between proportions is forced by the unit sum: when one part
+goes up, the others must go down. Proportions carry only relative
+information, so a genetic correlation between two single parts, free of
+that constraint, cannot be estimated. What can be estimated is the genetic
+correlation between log-ratios, for example each cell type against a
+common reference. Name them with `logratios`; `+` joins parts into a
+geometric mean:
+
+```{r logratios}
+s_lr <- compQG(fit, n_mc = 300, seed = 1,
+                logratios = c("neut/lymph", "mono/lymph", "neut+mono/eos"))
+s_lr[grepl("^rG_logratio|^h2_logratio\\[neut\\+", s_lr$parameter), ]
+```
+
+These do not depend on the ilr basis. Log-ratios already among the
+pairwise `h2_logratio` rows are not repeated.
 
 `to_proportion_scale()` maps any set of parameters to the proportion scale.
 The `"exact"` method is the default. The faster `"delta"` method can be far
@@ -185,11 +218,11 @@ set.seed(3)
 round(to_proportion_scale(mu, VA, VR, fit$basis)$h2, 3)
 ```
 
-This gives a single plug-in value per part. `summary()` instead applies the
+This gives a single plug-in value per part. `compQG()` instead applies the
 same calculation to every posterior draw, which is what gives its
 intervals, so its medians can differ a little. With covariates, extra
 random effects or `by`, the layout of `VCV` and `Sol` changes, and
-`summary()` handles that for you.
+`compQG()` handles that for you.
 
 ## 5. Covariates and fixed-effect variance
 
@@ -205,19 +238,27 @@ By default, heritabilities are **conditional**: variance explained by the
 covariates is left out of the phenotypic variance. To count it instead:
 
 ```{r fixed-variance}
-s_ex <- summary(fit_age, n_mc = 300, seed = 1)
-s_in <- summary(fit_age, n_mc = 300, seed = 1, fixed_variance = "include")
+s_ex <- compQG(fit_age, n_mc = 300, seed = 1)
+s_in <- compQG(fit_age, n_mc = 300, seed = 1, fixed_variance = "include")
 data.frame(parameter = s_ex$parameter[4:6],
            conditional = round(s_ex$estimate[4:6], 3),
            including_age = round(s_in$estimate[4:6], 3))
 ```
 
-Here age has no real effect, so the two agree closely.
+Here age has no real effect, so the two agree closely. You do not need to
+fit twice to see this: with covariates, `compQG()` reports
+`R2_fixed_logratio[a/b]`, the share of each log-ratio's variance that the
+covariates explain, and its first lines say how much counting it would
+change the heritabilities:
+
+```{r fixed-share}
+s_ex[grepl("^R2_fixed", s_ex$parameter), ]
+```
 
 ## 6. Other random effects and repeated records
 
 Extra random effects, such as litter, cage or batch, go in `random`. Each
-gets its own covariance matrix, and `summary()` reports its share of each
+gets its own covariance matrix, and `compQG()` reports its share of each
 log-ratio's variance as `prop_<effect>_logratio[a/b]`. If individuals have
 more than one record, set `repeated = TRUE` to add a permanent-environment
 effect.
@@ -238,7 +279,7 @@ differences, so this only shows the syntax:
 dat$sex <- sample(c("F", "M"), nrow(dat), replace = TRUE)
 fit_sex <- fit_comp_animal(dat, parts, ped, by = "sex",
                            nitt = 3000, burnin = 1000, thin = 2)
-s_sex <- summary(fit_sex, prop_method = "delta")
+s_sex <- compQG(fit_sex, prop_method = "delta")
 s_sex[grepl("\\[neut/lymph\\]", s_sex$parameter), ]
 ```
 
@@ -277,14 +318,14 @@ attr(Psi_sbp, "contrasts")
 ```
 
 Fit with that basis and ask for the coordinates with `coords = TRUE`. The
-extra rows, `h2_coord[...]`, are labelled by the contrast each balance
-represents; every other row is unchanged.
+extra rows, `h2_coord[...]` and `rG_coord[... ~ ...]`, are labelled by the
+contrast each balance represents; every other row is unchanged.
 
 ```{r coords}
 fit_sbp <- fit_comp_animal(dat, parts, ped, basis = Psi_sbp,
                            nitt = 3000, burnin = 1000, thin = 2)
-s_sbp <- summary(fit_sbp, n_mc = 300, seed = 1, coords = TRUE)
-s_sbp[grepl("^h2_coord", s_sbp$parameter), ]
+s_sbp <- compQG(fit_sbp, n_mc = 300, seed = 1, coords = TRUE)
+s_sbp[grepl("_coord", s_sbp$parameter), ]
 ```
 
 With the default pivot basis, `coords = TRUE` gives a warning. There

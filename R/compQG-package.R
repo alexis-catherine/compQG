@@ -20,8 +20,9 @@
 #' A typical workflow:
 #' 1. Check and prepare the composition: [replace_zeros()] if there are zeros.
 #' 2. Fit the model: [fit_comp_animal()].
-#' 3. Summarise it: `summary()` on the fit, or [comp_posterior()] for the
-#'    full posterior of each summary.
+#' 3. Summarise it: [compQG()] for heritabilities and genetic correlations,
+#'    `summary()` for the MCMCglmm model on the ilr scale, or
+#'    [comp_posterior()] for the full posterior of each summary.
 #'
 #' [simulate_comp()] generates data with known parameters, for examples,
 #' tests and power checks. [comp_ilr()], [comp_ilr_inv()] and [comp_ilr_basis()] give

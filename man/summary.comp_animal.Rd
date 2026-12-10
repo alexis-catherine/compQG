@@ -2,24 +2,24 @@
 % Please edit documentation in R/methods.R
 \name{summary.comp_animal}
 \alias{summary.comp_animal}
-\title{Summarise a compositional animal model}
+\title{MCMCglmm summary of a compositional animal model}
 \usage{
-\method{summary}{comp_animal}(object, prob = 0.95, ...)
+\method{summary}{comp_animal}(object, ...)
 }
 \arguments{
 \item{object}{A \code{comp_animal} object.}
 
-\item{prob}{Probability mass of the credible interval.}
-
-\item{...}{Passed to \code{\link[=comp_posterior]{comp_posterior()}}, for example \code{seed},
-\code{fixed_variance}, \code{prop_method} or \code{n_mc}.}
+\item{...}{Passed to MCMCglmm's summary method.}
 }
 \value{
-A data frame of class \code{summary.comp_animal} with columns
-\code{parameter}, \code{estimate}, \code{lower}, \code{upper} and \code{ess}. The Monte Carlo
-seed is in \code{attr(x, "seed")}.
+MCMCglmm's summary object, with the coordinate key in
+\code{attr(x, "coord_key")}.
 }
 \description{
-Posterior median, highest posterior density interval and effective
-sample size for every summary from \code{\link[=comp_posterior]{comp_posterior()}}.
+Exactly what \code{summary()} gives for the underlying MCMCglmm model (DIC,
+variance components and fixed effects, with intervals, effective sample
+sizes and pMCMC), followed by a key saying which contrast each ilr
+coordinate (\code{z1}, \code{z2}, ...) represents. These numbers are on the ilr
+scale and depend on the basis. For heritabilities and genetic
+correlations, use \code{\link[=compQG]{compQG()}}.
 }

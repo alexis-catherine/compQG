@@ -55,7 +55,7 @@ comp_ilr_basis <- function(D, rotation = NULL, parts = NULL) {
 #' one group of parts with another, such as myeloid against lymphoid cells,
 #' then neutrophils against monocytes within the myeloid group. Use it when
 #' each coordinate should answer a question you care about. Then the
-#' heritability of each coordinate, from `summary(fit, coords = TRUE)`, is
+#' heritability of each coordinate, from `compQG(fit, coords = TRUE)`, is
 #' the heritability of that particular split.
 #'
 #' The partition is a matrix with one row per part and one column per split.

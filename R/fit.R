@@ -20,7 +20,7 @@
 #'
 #' The default chain is short, for a first look. For results to report, run
 #' longer and thin more (for example `nitt = 203000, thin = 200`), and
-#' check the effective sample sizes in `summary()`.
+#' check the effective sample sizes in [compQG()].
 #'
 #' @param data Data frame with one row per record.
 #' @param parts Names of the columns of `data` holding the composition
