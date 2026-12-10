@@ -1,0 +1,315 @@
+# Summaries of genetic parameters. Moved from sim_compGLMM.R sections 2-3
+# (backtransform, summarise_params, posterior_summaries). The parts of
+# summarise_params() that compare against a known truth (gmax_cos, h2_cref,
+# per-coordinate h2) were left with the simulation study.
+
+#' Genetic parameters on the proportion scale
+#'
+#' Maps ilr-scale covariance matrices to heritabilities and genetic
+#' correlations of the proportions themselves.
+#'
+#' * `"exact"`: `V_A,y = E[J] V_A,z E[J]'`, where `J` is the Jacobian of the
+#'   inverse ilr transform and the expectation is over the phenotypic
+#'   distribution, by Monte Carlo. `V_P,y` is the variance of the
+#'   proportions around their expected value given the fixed effects.
+#' * `"delta"`: the Jacobian evaluated at the centre only. Fast, but can be
+#'   far off for rare parts or large variances.
+#'
+#' Both are invariant to the choice of ilr basis.
+#'
+#' When the model has fixed effects, give `mu` as a matrix with one row per
+#' individual. The `"exact"` method then averages over those rows, that is,
+#' over the covariate values in the data, and `"delta"` uses their mean.
+#' `fixed_variance` decides whether variance explained by the fixed
+#' effects counts as phenotypic variance. `"exclude"` (default) gives the
+#' conditional heritability, `V_A / (V_A + V_R)`, the usual MCMCglmm
+#' convention. `"include"` adds the variance of the fixed-effect
+#' predictions across records to the denominator, giving the share of all
+#' phenotypic variance in the data that is additive genetic. The two agree
+#' when there are no covariates.
+#'
+#' `"exact"` uses random numbers. Call [set.seed()] first for a result you
+#' can reproduce.
+#'
+#' @param mu Mean on the ilr scale: a vector of length `D-1`, or a matrix
+#'   with `D-1` columns and one row per individual.
+#' @param VA,VR Additive genetic and residual covariance matrices on the
+#'   ilr scale. Add any other random-effect variances to `VR`.
+#' @param basis The basis that `mu`, `VA` and `VR` are expressed in.
+#' @param method `"exact"` or `"delta"`.
+#' @param n_mc Monte Carlo sample size for `"exact"`.
+#' @param fixed_variance `"exclude"` or `"include"`; see Details.
+#' @return A list with `VA` and `VP` (proportion-scale covariance
+#'   matrices), `h2`, `rG`, and `mean` (mean composition).
+#' @export
+#' @examples
+#' tp <- comp_params(c(0.5, 0.3, 0.195, 0.005), var_amount = 1)
+#' set.seed(1)
+#' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
+#' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
+to_proportion_scale <- function(mu, VA, VR, basis,
+                                method = c("exact", "delta"), n_mc = 1e5,
+                                fixed_variance = c("exclude", "include")) {
+  method <- match.arg(method)
+  fixed_variance <- match.arg(fixed_variance)
+  k <- ncol(basis)
+  VP <- VA + VR
+  if (method == "delta") {
+    centre <- if (is.matrix(mu)) colMeans(mu) else mu
+    Ey <- drop(comp_ilr_inv(centre, basis))
+    J <- ilr_jacobian(Ey, basis)
+    VAy <- J %*% VA %*% t(J)
+    VF <- if (fixed_variance == "include") fixed_effect_cov(mu, k) else 0
+    VPy <- J %*% (VP + VF) %*% t(J)
+  } else {
+    # Expected ilr value of each simulated individual: the single mean, or
+    # rows drawn at random from the matrix of fixed-effect predictions.
+    M <- if (is.matrix(mu)) {
+      mu[sample.int(nrow(mu), n_mc, replace = TRUE), , drop = FALSE]
+    } else {
+      matrix(mu, n_mc, k, byrow = TRUE)
+    }
+    # Two independent phenotypes for each simulated individual. Half the
+    # mean squared difference within a pair estimates the variance around
+    # the individual's expected value, free of fixed-effect variance.
+    Y1 <- comp_ilr_inv(M + MASS::mvrnorm(n_mc, rep(0, k), VP), basis)
+    Y2 <- comp_ilr_inv(M + MASS::mvrnorm(n_mc, rep(0, k), VP), basis)
+    Ey <- (colMeans(Y1) + colMeans(Y2)) / 2
+    # E[J] = (diag(E[y]) - E[y y']) Psi
+    Eyy <- (crossprod(Y1) + crossprod(Y2)) / (2 * n_mc)
+    EJ <- (diag(Ey) - Eyy) %*% basis
+    VAy <- EJ %*% VA %*% t(EJ)
+    VPy <- if (fixed_variance == "exclude") {
+      crossprod(Y1 - Y2) / (2 * n_mc)   # within-record variance only
+    } else {
+      cov(rbind(Y1, Y2))                # everything, fixed effects included
+    }
+  }
+  parts <- rownames(basis)
+  dimnames(VAy) <- dimnames(VPy) <- list(parts, parts)
+  list(VA = VAy, VP = VPy, h2 = diag(VAy) / diag(VPy), rG = cov2cor(VAy),
+       mean = Ey)
+}
+
+# All summaries for one set of parameters, as a named numeric vector
+# (internal). `V` is a named list of ilr-scale covariance matrices, one per
+# variance component, with the additive genetic one called "animal".
+# `gmax_ref` fixes the arbitrary sign of the leading eigenvector.
+comp_summaries <- function(mu, V, basis, prop_method = "exact",
+                           n_mc = 5000, gmax_ref = NULL,
+                           fixed_variance = "exclude") {
+  D <- nrow(basis)
+  parts <- rownames(basis)
+  if (is.null(parts)) parts <- paste0("p", seq_len(D))
+  VA <- V$animal
+  VP <- Reduce(`+`, V)               # sum of all components
+  if (fixed_variance == "include") VP <- VP + fixed_effect_cov(mu, ncol(basis))
+  pr <- pair_index(D)
+  pair_lab <- paste0(parts[pr[, 1]], "/", parts[pr[, 2]])
+
+  # Heritability of each pairwise log-ratio log(y_i / y_j)
+  TP <- variation_matrix(VP, basis)[pr]
+  h2_lr <- variation_matrix(VA, basis)[pr] / TP
+  names(h2_lr) <- paste0("h2_logratio[", pair_lab, "]")
+
+  # Share of each log-ratio's variance due to each extra random effect
+  other <- setdiff(names(V), c("animal", "units"))
+  prop_other <- unlist(lapply(other, function(nm) {
+    x <- variation_matrix(V[[nm]], basis)[pr] / TP
+    names(x) <- paste0("prop_", nm, "_logratio[", pair_lab, "]")
+    x
+  }))
+
+  # Range of heritability over all log-contrasts: eigenvalues of VP^-1 VA
+  ev <- Re(eigen(solve(VP, VA), only.values = TRUE)$values)
+
+  # Leading genetic direction (g_max), expressed as clr loadings
+  eg <- eigen(VA, symmetric = TRUE)
+  gmax <- drop(basis %*% eg$vectors[, 1])
+  if (!is.null(gmax_ref) && sum(gmax * gmax_ref) < 0) gmax <- -gmax
+  names(gmax) <- paste0("gmax[", parts, "]")
+
+  # Pass only the random-effect variance; to_proportion_scale() adds the
+  # fixed-effect variance itself when asked to.
+  VR_all <- Reduce(`+`, V) - VA
+  bt <- to_proportion_scale(mu, VA, VR_all, basis, prop_method, n_mc,
+                            fixed_variance)
+  h2_prop <- bt$h2
+  names(h2_prop) <- paste0("h2_prop[", parts, "]")
+  rG_prop <- bt$rG[pr]
+  names(rG_prop) <- paste0("rG_prop[", pair_lab, "]")
+
+  c(h2_min = min(ev), h2_max = max(ev),
+    gmax_share = eg$values[1] / sum(eg$values),
+    h2_lr, prop_other, gmax, h2_prop, rG_prop)
+}
+
+#' Posterior distribution of compositional genetic summaries
+#'
+#' Computes, for each posterior draw of a [fit_comp_animal()] model:
+#'
+#' * `h2_logratio[a/b]`: heritability of each pairwise log-ratio.
+#' * `prop_<effect>_logratio[a/b]`: for each extra random effect in the
+#'   model, the share of that log-ratio's variance it explains.
+#' * `h2_min`, `h2_max`: smallest and largest heritability over all
+#'   log-contrasts. As estimates these are biased apart (eigenvalue
+#'   spreading), so read them as a range, not as point estimates.
+#' * `gmax_share`, `gmax[part]`: share of additive genetic variance on the
+#'   leading genetic direction, and that direction's clr loadings.
+#' * `h2_prop[part]`, `rG_prop[a/b]`: heritability and genetic correlations
+#'   on the proportion scale (see [to_proportion_scale()]).
+#'
+#' With `by`, every summary is computed separately for each group and its
+#' name starts with the group, such as `F:h2_logratio[a/b]`. In addition,
+#' `rG_F_M[a/b]` is the genetic correlation of the log-ratio `log(a/b)`
+#' between groups `F` and `M`: 1 means the log-ratio is genetically the
+#' same trait in both.
+#'
+#' None of these depend on the ilr basis used to fit the model. The
+#' phenotypic variance is the sum of all variance components and excludes
+#' variance explained by fixed effects.
+#'
+#' When the model has covariates, the proportion-scale summaries are
+#' averaged over the covariate values of the records in the data, not
+#' evaluated at the model intercept.
+#'
+#' The `"exact"` proportion-scale summaries use Monte Carlo draws, so they
+#' change slightly from run to run unless the seed is fixed. The seed used
+#' is stored in the result and printed by `summary()`.
+#'
+#' @param fit A `comp_animal` object.
+#' @param prop_method Back-transformation method for the proportion scale.
+#' @param n_draws Number of posterior draws to use, evenly spaced.
+#'   Default: all of them.
+#' @param n_mc Monte Carlo sample size per draw for `prop_method = "exact"`.
+#' @param fixed_variance `"exclude"` (default) for conditional
+#'   heritabilities, where variance explained by covariates and group means
+#'   is left out of the phenotypic variance; `"include"` to count it. With
+#'   `by`, the variance between group means is never included, because each
+#'   group is summarised separately.
+#' @param seed Seed for the Monte Carlo draws. With `NULL`, a seed is
+#'   chosen at random and reported. The random number stream of your
+#'   session is left as it was.
+#' @return A [coda::mcmc] object with one column per summary. The seed is
+#'   in `attr(x, "seed")`.
+#' @export
+comp_posterior <- function(fit, prop_method = c("exact", "delta"),
+                           n_draws = NULL, n_mc = 5000, seed = NULL,
+                           fixed_variance = c("exclude", "include")) {
+  if (!inherits(fit, "comp_animal")) {
+    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
+  }
+  prop_method <- match.arg(prop_method)
+  fixed_variance <- match.arg(fixed_variance)
+  # Pick a seed if none was given. with_preserve_seed() and local_seed() put
+  # the session's random number stream back as it was, so calling this
+  # function never changes the random numbers the user gets afterwards.
+  if (is.null(seed)) {
+    seed <- withr::with_preserve_seed(sample.int(.Machine$integer.max, 1))
+  }
+  withr::local_seed(seed)
+
+  model <- fit$model
+  basis <- fit$basis
+  k <- ncol(basis)
+  dims <- fit$dims
+  S <- nrow(model$VCV)
+  idx <- if (is.null(n_draws)) seq_len(S) else
+    unique(round(seq(1, S, length.out = min(n_draws, S))))
+  by_groups <- !is.null(fit$by)
+  levels_by <- if (by_groups) fit$levels else "all"
+
+  # Posterior mean of every covariance matrix, used for g_max signs.
+  V_mean <- draw_covariances(list(VCV = matrix(colMeans(model$VCV), 1)), 1, dims)
+
+  # With covariates or groups the mean differs between records, so we need
+  # the fixed-effect prediction for every record. Otherwise every record has
+  # the same mean: the k trait intercepts.
+  use_predictions <- length(fit$covariates) > 0 || by_groups
+  if (use_predictions) X <- fixed_design(model)
+
+  gmax_ref <- lapply(levels_by, function(l) {
+    VA <- group_covariances(V_mean, l, fit)$animal
+    drop(basis %*% eigen(VA, symmetric = TRUE)$vectors[, 1])
+  })
+  names(gmax_ref) <- levels_by
+
+  post <- lapply(idx, function(s) {
+    V <- draw_covariances(model, s, dims)
+    mu_all <- if (use_predictions) {
+      fixed_predictions(model, X, k, s)
+    } else {
+      unname(model$Sol[s, seq_len(k)])
+    }
+    if (!by_groups) {
+      return(comp_summaries(mu_all, V, basis, prop_method, n_mc,
+                            gmax_ref[[1]], fixed_variance))
+    }
+    # One set of summaries per group, then the genetic correlations of each
+    # log-ratio between groups.
+    per_group <- lapply(levels_by, function(l) {
+      x <- comp_summaries(mu_all[fit$groups == l, , drop = FALSE],
+                          group_covariances(V, l, fit), basis, prop_method,
+                          n_mc, gmax_ref[[l]], fixed_variance)
+      names(x) <- paste0(l, ":", names(x))
+      x
+    })
+    c(unlist(per_group), cross_group_rG(V$animal, basis, levels_by))
+  })
+  out <- coda::mcmc(do.call(rbind, post))
+  attr(out, "seed") <- seed
+  attr(out, "prop_method") <- prop_method
+  attr(out, "fixed_variance") <- fixed_variance
+  out
+}
+
+# Covariance matrices for one group of a `by` model (internal): that group's
+# block of the trait x group genetic matrix, the shared extra random
+# effects, and the group's own residual matrix. Without `by`, returns V.
+group_covariances <- function(V, level, fit) {
+  if (is.null(fit$by)) return(V)
+  k <- ncol(fit$basis)
+  g <- match(level, fit$levels)
+  block <- (g - 1) * k + seq_len(k)
+  shared <- setdiff(names(V), c("animal", paste0("units:", fit$levels)))
+  c(list(animal = V$animal[block, block, drop = FALSE]), V[shared],
+    list(units = V[[paste0("units:", level)]]))
+}
+
+# Genetic correlation of each pairwise log-ratio between every two groups
+# (internal). For log(y_i / y_j) the contrast in ilr coordinates is
+# w = Psi^T (e_i - e_j); its genetic covariance between groups a and b is
+# w' G_ab w. Basis-free, like the other log-ratio summaries.
+cross_group_rG <- function(G, basis, levels_by) {
+  k <- ncol(basis)
+  D <- nrow(basis)
+  parts <- rownames(basis)
+  if (is.null(parts)) parts <- paste0("p", seq_len(D))
+  pr <- pair_index(D)
+  W <- vapply(seq_len(nrow(pr)), function(r) {
+    c_clr <- numeric(D); c_clr[pr[r, 1]] <- 1; c_clr[pr[r, 2]] <- -1
+    drop(t(basis) %*% c_clr)
+  }, numeric(k))
+  W <- matrix(W, nrow = k)
+  block <- function(g) (g - 1) * k + seq_len(k)
+  gp <- pair_index(length(levels_by))
+  out <- lapply(seq_len(nrow(gp)), function(r) {
+    a <- block(gp[r, 1]); b <- block(gp[r, 2])
+    cov_ab <- colSums(W * (G[a, b] %*% W))
+    var_a <- colSums(W * (G[a, a] %*% W))
+    var_b <- colSums(W * (G[b, b] %*% W))
+    x <- cov_ab / sqrt(var_a * var_b)
+    names(x) <- paste0("rG_", levels_by[gp[r, 1]], "_", levels_by[gp[r, 2]],
+                       "[", parts[pr[, 1]], "/", parts[pr[, 2]], "]")
+    x
+  })
+  unlist(out)
+}
+
+# Covariance across records of the fixed-effect predictions on the ilr
+# scale (internal). Zero when every record has the same mean.
+fixed_effect_cov <- function(mu, k) {
+  if (!is.matrix(mu) || nrow(mu) < 2) return(matrix(0, k, k))
+  M <- sweep(mu, 2, colMeans(mu))
+  crossprod(M) / nrow(mu)
+}

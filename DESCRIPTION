@@ -1,0 +1,30 @@
+Package: compQG
+Title: Quantitative Genetics of Compositional Traits
+Version: 0.0.0.9000
+Authors@R:
+    person("Alexis", "Garretson", email = "you@example.org",
+           role = c("aut", "cre"))
+Description: Fits multivariate animal models to compositional traits
+    (parts of a whole, such as proportions, percentages or counts, which are
+    rescaled to sum to one within each individual) on the isometric
+    log-ratio scale using 'MCMCglmm', and reports genetic parameters both as
+    basis-free log-ratio summaries and back on the proportion scale. Also
+    simulates pedigrees and compositional phenotypes with known genetic
+    parameters.
+License: GPL (>= 3)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+Depends:
+    R (>= 4.1.0)
+Imports:
+    coda,
+    MASS,
+    MCMCglmm,
+    stats,
+    utils,
+    withr
+Suggests:
+    compositions,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
