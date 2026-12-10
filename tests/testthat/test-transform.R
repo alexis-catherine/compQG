@@ -1,0 +1,93 @@
+test_that("comp_ilr_basis() is orthonormal with zero-sum columns", {
+  for (D in 2:6) {
+    Psi <- comp_ilr_basis(D)
+    expect_equal(dim(Psi), c(D, D - 1))
+    expect_equal(unname(crossprod(Psi)), diag(D - 1))
+    expect_equal(unname(colSums(Psi)), rep(0, D - 1))
+  }
+})
+
+test_that("a rotated basis is still a valid basis", {
+  Q <- qr.Q(qr(matrix(c(2, 1, 0, 1, 3, 1, 0, 1, 4), 3)))
+  Psi <- comp_ilr_basis(4, rotation = Q)
+  expect_equal(unname(crossprod(Psi)), diag(3))
+  expect_error(comp_ilr_basis(4, rotation = diag(2)), "orthogonal")
+})
+
+test_that("comp_ilr() and comp_ilr_inv() round-trip", {
+  set.seed(1)
+  Y <- matrix(rexp(40), 10)
+  Y <- Y / rowSums(Y)
+  colnames(Y) <- c("a", "b", "c", "d")
+  Z <- comp_ilr(Y)
+  expect_equal(dim(Z), c(10, 3))
+  expect_equal(comp_ilr_inv(Z), Y)
+})
+
+test_that("rows with other totals are re-closed, with a warning", {
+  Y <- rbind(c(a = 0.5, b = 0.3, c = 0.2), c(0.1, 0.6, 0.3))
+  counts <- as.data.frame(Y * c(200, 1000))      # totals differ between rows
+  expect_warning(Z <- comp_ilr(counts), "row sums range from 200 to 1000")
+  expect_equal(comp_ilr_inv(Z), Y)
+  expect_warning(replace_zeros(rbind(c(5, 5, 0))), "rescaled")
+  expect_no_warning(comp_ilr(Y))
+})
+
+test_that("comp_ilr() preserves Aitchison distances (it is an isometry)", {
+  Y <- rbind(c(0.5, 0.3, 0.2), c(0.1, 0.6, 0.3))
+  Z <- comp_ilr(Y)
+  clr_y <- log(Y) - rowMeans(log(Y))
+  expect_equal(sum((Z[1, ] - Z[2, ])^2), sum((clr_y[1, ] - clr_y[2, ])^2))
+})
+
+test_that("bad compositions give clear errors", {
+  expect_error(comp_ilr(rbind(c(0.5, 0.5, 0))), "replace_zeros")
+  Y0 <- rbind(c(a = 0.5, b = 0.5, c = 0), c(0, 0.4, 0.6), c(0.2, 0.3, 0.5))
+  expect_error(comp_ilr(Y0), "2 zero\\(s\\).*a \\(1\\), c \\(1\\)")
+  expect_error(comp_ilr(Y0), "Y <- replace_zeros\\(Y, delta = 1e-3\\)")
+  expect_error(comp_ilr(rbind(c(0.5, NA, 0.5))), "missing")
+  expect_error(comp_ilr(rbind(c(0.5, -0.1, 0.6))), "negative")
+  expect_error(comp_ilr(matrix(1, 2, 1)), "two parts")
+})
+
+test_that("replace_zeros() removes zeros and keeps rows closed", {
+  Y <- rbind(c(0.6, 0.4, 0, 0), c(0.2, 0.3, 0.5, 0), c(0.25, 0.25, 0.25, 0.25))
+  out <- replace_zeros(Y, delta = 0.01)
+  expect_true(all(out > 0))
+  expect_equal(rowSums(out), rep(1, 3))
+  expect_equal(unname(out[3, ]), Y[3, ])              # untouched row
+  expect_equal(unname(out[1, 1] / out[1, 2]), 0.6 / 0.4)  # ratios of non-zeros kept
+  expect_error(replace_zeros(Y, delta = 0.5), "too large")
+})
+
+# Runs only where the 'compositions' package is installed (it is in Suggests,
+# so users of compQG do not need it).
+test_that("a basis from the compositions package gives the same coordinates", {
+  skip_if_not_installed("compositions")
+  Y <- rbind(c(a = 0.5, b = 0.3, c = 0.15, d = 0.05), c(0.1, 0.2, 0.3, 0.4))
+  V <- compositions::ilrBase(D = 4)
+  theirs <- unclass(compositions::ilr(compositions::acomp(Y)))
+  ours <- comp_ilr(Y, basis = V)
+  expect_equal(as.numeric(ours), as.numeric(theirs))
+  expect_equal(unname(comp_ilr_inv(ours)), unname(Y))
+  # the two packages' default bases are different, which is why the basis
+  # must travel with the coordinates
+  expect_false(isTRUE(all.equal(as.numeric(comp_ilr(Y)), as.numeric(theirs))))
+})
+
+test_that("the lemon squeezer matches Smithson and Verkuilen for two parts", {
+  y <- c(0, 0.25, 0.9, 1)
+  Y <- cbind(y, 1 - y)
+  out <- replace_zeros(Y, method = "squeeze")
+  N <- length(y)
+  expect_equal(unname(out[, 1]), (y * (N - 1) + 1 / 2) / N)   # their formula
+  expect_true(all(out > 0 & out < 1))
+  expect_equal(unname(rowSums(out)), rep(1, N))
+  # with more parts: rows stay closed and every zero is gone
+  Y3 <- rbind(c(0.6, 0.4, 0), c(0.2, 0.3, 0.5), c(0, 0, 1))
+  out3 <- replace_zeros(Y3, method = "squeeze")
+  expect_true(all(out3 > 0))
+  expect_equal(unname(rowSums(out3)), rep(1, 3))
+  expect_error(replace_zeros(Y3[1, , drop = FALSE], method = "squeeze"),
+               "at least two rows")
+})
