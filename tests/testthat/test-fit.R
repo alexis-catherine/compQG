@@ -131,3 +131,27 @@ test_that("`by` fits group-specific matrices and cross-group correlations", {
   expect_error(fit_comp_animal(dat, parts, ped, by = "sex",
                                covariates = "sex"), "cannot also be")
 })
+
+test_that("the progress bar gives the same fit as running in-process", {
+  skip_on_cran()
+  skip_if_not_installed("callr")
+  skip_if_not_installed("cli")
+  set.seed(8)
+  ped <- simulate_pedigree(n_gen = 1, n_per_gen = 60, n_sires = 6)
+  dat <- simulate_comp(ped, comp_params(c(0.5, 0.3, 0.2)))
+  parts <- c("p1", "p2", "p3")
+  set.seed(11)
+  a <- fit_comp_animal(dat, parts, ped, nitt = 2000, burnin = 500, thin = 5,
+                       progress = FALSE)
+  set.seed(11)
+  b <- fit_comp_animal(dat, parts, ped, nitt = 2000, burnin = 500, thin = 5,
+                       progress = TRUE)
+  expect_equal(unclass(a$model$VCV), unclass(b$model$VCV))
+  expect_equal(unclass(a$model$Sol), unclass(b$model$Sol))
+})
+
+test_that("iteration counts are read from MCMCglmm's output", {
+  expect_equal(compQG:::parse_iterations(c("", "  MCMC iteration = 0",
+                                           "  MCMC iteration = 3000")), 3000)
+  expect_equal(compQG:::parse_iterations(character(0)), 0)
+})

@@ -150,6 +150,28 @@ round(rbind(
                               method = "delta")$h2), 3)
 ```
 
+You can also apply `to_proportion_scale()` to a fitted model yourself, for
+example at the posterior means. MCMCglmm stores each covariance matrix
+column by column in `fit$model$VCV`: first the k × k genetic matrix, then
+the k × k residual matrix, where k is the number of ilr coordinates. The
+first k columns of `fit$model$Sol` are the means.
+
+```{r from-fit}
+k <- ncol(fit$basis)
+V <- colMeans(fit$model$VCV)
+VA <- matrix(V[seq_len(k^2)], k, k)
+VR <- matrix(V[k^2 + seq_len(k^2)], k, k)
+mu <- colMeans(fit$model$Sol[, seq_len(k)])
+set.seed(3)
+round(to_proportion_scale(mu, VA, VR, fit$basis)$h2, 3)
+```
+
+This gives a single plug-in value per part. `summary()` instead applies the
+same calculation to every posterior draw, which is what gives its
+intervals, so its medians can differ a little. With covariates, extra
+random effects or `by`, the layout of `VCV` and `Sol` changes, and
+`summary()` handles that for you.
+
 ## 5. Covariates and fixed-effect variance
 
 Covariates get a separate effect on each ilr coordinate:

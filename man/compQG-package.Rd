@@ -30,6 +30,14 @@ full posterior of each summary.
 tests and power checks. \code{\link[=comp_ilr]{comp_ilr()}}, \code{\link[=comp_ilr_inv]{comp_ilr_inv()}} and \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} give
 direct access to the transforms.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/alexis-catherine/compQG}
+  \item Report bugs at \url{https://github.com/alexis-catherine/compQG/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Alexis Garretson \email{you@example.org}
 

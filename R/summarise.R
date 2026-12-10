@@ -47,6 +47,22 @@
 #' set.seed(1)
 #' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
 #' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
+#'
+#' # From a fitted model: plug in the posterior means. summary() does this
+#' # for every posterior draw instead, which also gives intervals.
+#' \donttest{
+#' set.seed(1)
+#' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+#' dat <- simulate_comp(ped, comp_params())
+#' fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+#'                        pedigree = ped, nitt = 3000, burnin = 1000, thin = 2)
+#' k <- ncol(fit$basis)                       # number of ilr coordinates
+#' V <- colMeans(fit$model$VCV)               # k * k genetic, then k * k residual
+#' VA <- matrix(V[seq_len(k^2)], k, k)
+#' VR <- matrix(V[k^2 + seq_len(k^2)], k, k)
+#' mu <- colMeans(fit$model$Sol[, seq_len(k)])  # the k intercepts
+#' to_proportion_scale(mu, VA, VR, fit$basis)$h2
+#' }
 to_proportion_scale <- function(mu, VA, VR, basis,
                                 method = c("exact", "delta"), n_mc = 1e5,
                                 fixed_variance = c("exclude", "include")) {

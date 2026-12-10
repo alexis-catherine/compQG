@@ -18,6 +18,7 @@ fit_comp_animal(
   nitt = 13000,
   burnin = 3000,
   thin = 10,
+  progress = interactive(),
   verbose = FALSE,
   ...
 )
@@ -70,7 +71,15 @@ sizes. The same prior is used for every random effect.}
 
 \item{nitt, burnin, thin}{MCMC iterations, burn-in and thinning interval.}
 
-\item{verbose}{Print MCMCglmm's progress?}
+\item{progress}{Show a progress bar with an estimated time remaining?
+On by default in interactive sessions and off otherwise (scripts,
+tests, R CMD check). The chain then runs in a background R process,
+which needs the 'callr' and 'cli' packages; without them, MCMCglmm's
+own iteration counter is printed instead. Results are identical with
+and without the progress bar.}
+
+\item{verbose}{Print MCMCglmm's own iteration counter? Ignored when
+\code{progress = TRUE}.}
 
 \item{...}{Further arguments passed to \code{\link[MCMCglmm:MCMCglmm]{MCMCglmm::MCMCglmm()}}.}
 }

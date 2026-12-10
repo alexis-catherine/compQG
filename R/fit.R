@@ -58,7 +58,14 @@
 #'   99% for `"px"`. `"px"` can mix more slowly, so check effective sample
 #'   sizes. The same prior is used for every random effect.
 #' @param nitt,burnin,thin MCMC iterations, burn-in and thinning interval.
-#' @param verbose Print MCMCglmm's progress?
+#' @param progress Show a progress bar with an estimated time remaining?
+#'   On by default in interactive sessions and off otherwise (scripts,
+#'   tests, R CMD check). The chain then runs in a background R process,
+#'   which needs the 'callr' and 'cli' packages; without them, MCMCglmm's
+#'   own iteration counter is printed instead. Results are identical with
+#'   and without the progress bar.
+#' @param verbose Print MCMCglmm's own iteration counter? Ignored when
+#'   `progress = TRUE`.
 #' @param ... Further arguments passed to [MCMCglmm::MCMCglmm()].
 #' @return An object of class `comp_animal`: a list with the MCMCglmm fit
 #'   (`model`), the `basis`, the `parts`, the variance `components` and
@@ -79,7 +86,7 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
                             repeated = FALSE, basis = NULL,
                             prior = c("px", "iw"),
                             nitt = 13000, burnin = 3000, thin = 10,
-                            verbose = FALSE, ...) {
+                            progress = interactive(), verbose = FALSE, ...) {
   prior <- match.arg(prior)
   if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
   # MCMCglmm has no offset argument, and it silently ignores offset() terms
@@ -205,17 +212,21 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # the scale isotropic, so it does not favour any basis.
   scale <- mean(apply(Z, 2, var)) / 2
 
-  model <- MCMCglmm::MCMCglmm(
-    fixed,
-    random = random_formula,
-    rcov = rcov_formula,
-    family = rep("gaussian", k),
-    pedigree = ped, data = model_data,
-    prior = comp_prior(scale, prior,
-                       g_dims = c(k * n_groups, rep(k, length(other_terms))),
-                       r_dims = rep(k, length(units_names))),
-    nitt = nitt, burnin = burnin, thin = thin, verbose = verbose, ...
-  )
+  mcmc_args <- c(
+    list(fixed = fixed, random = random_formula, rcov = rcov_formula,
+         family = rep("gaussian", k), pedigree = ped, data = model_data,
+         prior = comp_prior(scale, prior,
+                            g_dims = c(k * n_groups, rep(k, length(other_terms))),
+                            r_dims = rep(k, length(units_names))),
+         nitt = nitt, burnin = burnin, thin = thin),
+    list(...))
+  # Draw the chain's seed from the session's random stream, so that
+  # set.seed() before this call makes the fit reproducible whether or not
+  # the chain runs in a background process for the progress bar.
+  seed <- sample.int(.Machine$integer.max, 1)
+  model <- run_mcmcglmm(mcmc_args, seed, progress = progress,
+                        verbose = verbose)
+
   if (ncol(model$VCV) != sum(dims^2)) {
     stop("Unexpected number of variance parameters in the fitted model.",
          call. = FALSE)
@@ -291,4 +302,54 @@ fixed_design <- function(model) as.matrix(model$X)
 fixed_predictions <- function(model, X, k, s) {
   beta <- model$Sol[s, seq_len(ncol(X))]
   matrix(X %*% beta, ncol = k)
+}
+
+# Run MCMCglmm with `args` under `seed` (internal). With `progress`, the
+# chain runs in a background R process and a cli progress bar follows the
+# iteration counter that MCMCglmm prints every 1,000 iterations.
+run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE) {
+  if (progress && !(requireNamespace("callr", quietly = TRUE) &&
+                    requireNamespace("cli", quietly = TRUE))) {
+    message("Install the 'callr' and 'cli' packages for a progress bar. ",
+            "Showing MCMCglmm's iteration counter instead.")
+    progress <- FALSE
+    verbose <- TRUE
+  }
+  if (!progress) {
+    return(withr::with_seed(seed, do.call(MCMCglmm::MCMCglmm,
+                                          c(args, verbose = verbose))))
+  }
+
+  proc <- callr::r_bg(
+    function(args, seed) {
+      set.seed(seed)
+      do.call(MCMCglmm::MCMCglmm, c(args, verbose = TRUE))
+    },
+    args = list(args = args, seed = seed),
+    stdout = "|", stderr = "|", package = FALSE
+  )
+  # Stop the background chain if the user interrupts or anything fails.
+  on.exit(if (proc$is_alive()) proc$kill(), add = TRUE)
+
+  bar <- cli::cli_progress_bar(
+    "Sampling", total = args$nitt, clear = TRUE,
+    format = paste("Sampling {cli::pb_bar} {cli::pb_current}/{cli::pb_total}",
+                   "iterations | ETA {cli::pb_eta}"))
+  done <- 0
+  while (proc$is_alive()) {
+    proc$poll_io(500)
+    done <- max(done, parse_iterations(proc$read_output_lines()))
+    # cli closes a bar by itself once it reaches its total, so stop one
+    # short of it until the chain has really finished.
+    cli::cli_progress_update(id = bar, set = min(done, args$nitt - 1))
+  }
+  cli::cli_progress_done(id = bar)
+  proc$get_result()   # re-raises any error from the background process
+}
+
+# Largest "MCMC iteration = N" count in MCMCglmm's printed output (internal).
+parse_iterations <- function(lines) {
+  hits <- regmatches(lines, regexpr("MCMC iteration = [0-9]+", lines))
+  if (length(hits) == 0) return(0)
+  max(as.numeric(sub("MCMC iteration = ", "", hits)))
 }
