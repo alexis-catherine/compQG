@@ -1,0 +1,222 @@
+---
+title: "Getting started with compQG"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with compQG}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`compQG` fits quantitative genetic models to **compositional traits**: parts of
+a whole, such as white blood cell proportions, microbiome relative
+abundances or diet fractions. The parts are mapped to isometric log-ratio
+(ilr) coordinates, a multivariate animal model is fitted to those
+coordinates with MCMCglmm, and the genetic parameters are reported on two
+scales that do not depend on which ilr basis was used:
+
+* **log-ratios** between pairs of parts, such as the heritability of
+  log(neutrophils / lymphocytes);
+* **proportions**, such as the heritability of the neutrophil share itself.
+
+This vignette walks through a full analysis on simulated data.
+
+```{r setup}
+library(compQG)
+```
+
+## 1. Data
+
+`compQG` needs two tables: one row per record with an id column and one
+column per part, and a pedigree whose first three columns are id, dam and
+sire, with parents before offspring.
+
+Here we simulate both. `comp_params()` sets the true genetic parameters,
+built on the log scale of each part's amount. One part, `eos`, is rare
+(5% of the total).
+
+```{r simulate}
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 300, n_sires = 30)
+truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                     h2 = 0.3, structure = "pleio")
+dat <- simulate_comp(ped, truth)
+head(dat)
+```
+
+Every row is closed to sum to 1, so proportions, percentages and counts are
+all accepted. If the row totals are not already 1, you get a warning that
+reports their range, so that a part left out by mistake does not go
+unnoticed.
+
+## 2. Zeros
+
+A zero has no logarithm, so the model cannot use it. Count data often
+have zeros for rare parts. Here we simulate counts of about 200 cells per
+individual:
+
+```{r zeros}
+counts <- simulate_comp(ped, truth, counts = 200)
+```
+
+`simulate_comp()` has already replaced the zeros. With real data,
+`fit_comp_animal()` stops with a message that says how many zeros there
+are, which parts they are in, and how to replace them. `replace_zeros()`
+offers two methods:
+
+```{r replace}
+Y <- rbind(c(neut = 120, lymph = 75, mono = 5, eos = 0),
+           c(neut = 90, lymph = 95, mono = 12, eos = 3))
+replace_zeros(Y, delta = 1e-3)            # multiplicative replacement
+replace_zeros(Y, method = "squeeze")      # Smithson and Verkuilen (2006)
+```
+
+The warning is expected here: these are counts, so each row is rescaled
+to proportions first. Both methods change log-ratios involving the rare part, so it is worth checking
+that conclusions hold across methods and values of `delta`.
+
+## 3. Fitting the model
+
+`fit_comp_animal()` takes the data, the names of the part columns and the
+pedigree. It builds the multivariate MCMCglmm model for you.
+
+The chain below is deliberately short so this vignette builds quickly. For
+results you report, use far longer chains, for example
+`nitt = 203000, burnin = 3000, thin = 200`, and check that every effective
+sample size in the summary is at least a few hundred.
+
+```{r fit}
+parts <- c("neut", "lymph", "mono", "eos")
+fit <- fit_comp_animal(dat, parts = parts, pedigree = ped,
+                       nitt = 3000, burnin = 1000, thin = 2)
+fit
+```
+
+The default prior is parameter-expanded (`prior = "px"`). In simulations the
+alternative inverse-Wishart prior (`prior = "iw"`) pulled weak
+heritabilities up and genetic correlations toward zero.
+
+## 4. Summaries
+
+`summary()` gives the posterior median, a 95% credible interval and the
+effective sample size of every summary:
+
+```{r summary}
+s <- summary(fit, n_mc = 500, seed = 1)
+s
+```
+
+How to read the rows:
+
+| Name | Meaning |
+| --- | --- |
+| `h2_logratio[a/b]` | Heritability of log(a / b) |
+| `h2_min`, `h2_max` | Least and most heritable log-contrast. Read these as a range. |
+| `gmax_share`, `gmax[part]` | Share of genetic variance along the leading genetic direction, and its loadings |
+| `h2_prop[part]` | Heritability of the proportion of that part |
+| `rG_prop[a/b]` | Genetic correlation between the proportions of two parts |
+
+Proportion-scale summaries use Monte Carlo draws. The seed is printed so
+the numbers can be reproduced exactly; pass `seed` as above to fix it.
+
+With a chain this short the effective sample sizes are far too low, and
+the estimates should not be trusted. They are here only to show the
+output. In longer runs on simulated data (1,200 animals, 50,000
+iterations), the 95% intervals covered the true values 99% of the time.
+
+### Two scales, two answers
+
+The same model can say quite different things on the two scales,
+especially for rare parts. A rare part's proportion can barely vary in
+absolute terms, so its proportion-scale heritability can be low even when
+the log-ratios involving it are clearly heritable. Neither answer is wrong:
+they describe different traits. Report the scale that matches your
+biological question.
+
+`to_proportion_scale()` maps any set of parameters to the proportion scale.
+The `"exact"` method is the default. The faster `"delta"` method can be far
+off for rare parts:
+
+```{r scales}
+rare <- comp_params(c(neut = 0.5, lymph = 0.3, mono = 0.195, eos = 0.005),
+                    var_amount = 1)
+set.seed(2)
+round(rbind(
+  exact = to_proportion_scale(rare$mu, rare$VA, rare$VR, rare$basis)$h2,
+  delta = to_proportion_scale(rare$mu, rare$VA, rare$VR, rare$basis,
+                              method = "delta")$h2), 3)
+```
+
+## 5. Covariates and fixed-effect variance
+
+Covariates get a separate effect on each ilr coordinate:
+
+```{r covariates}
+dat$age <- round(runif(nrow(dat), 1, 5))
+fit_age <- fit_comp_animal(dat, parts, ped, covariates = "age",
+                           nitt = 3000, burnin = 1000, thin = 2)
+```
+
+By default, heritabilities are **conditional**: variance explained by the
+covariates is left out of the phenotypic variance. To count it instead:
+
+```{r fixed-variance}
+s_ex <- summary(fit_age, n_mc = 300, seed = 1)
+s_in <- summary(fit_age, n_mc = 300, seed = 1, fixed_variance = "include")
+data.frame(parameter = s_ex$parameter[4:6],
+           conditional = round(s_ex$estimate[4:6], 3),
+           including_age = round(s_in$estimate[4:6], 3))
+```
+
+Here age has no real effect, so the two agree closely.
+
+## 6. Other random effects and repeated records
+
+Extra random effects, such as litter, cage or batch, go in `random`. Each
+gets its own covariance matrix, and `summary()` reports its share of each
+log-ratio's variance as `prop_<effect>_logratio[a/b]`. If individuals have
+more than one record, set `repeated = TRUE` to add a permanent-environment
+effect.
+
+```{r random, eval = FALSE}
+fit_comp_animal(dat, parts, ped, random = "batch")
+fit_comp_animal(dat_repeated, parts, ped, repeated = TRUE)
+```
+
+## 7. Separate genetics for each sex
+
+With `by = "sex"`, each sex gets its own genetic matrix, residual matrix
+and mean, and the model estimates the genetic covariance between sexes
+from relatives of opposite sex. Our simulated data have no real sex
+differences, so this only shows the syntax:
+
+```{r by-sex}
+dat$sex <- sample(c("F", "M"), nrow(dat), replace = TRUE)
+fit_sex <- fit_comp_animal(dat, parts, ped, by = "sex",
+                           nitt = 3000, burnin = 1000, thin = 2)
+s_sex <- summary(fit_sex, prop_method = "delta")
+s_sex[grepl("\\[neut/lymph\\]", s_sex$parameter), ]
+```
+
+`rG_F_M[a/b]` is the genetic correlation of log(a / b) between the sexes.
+A value near 1 means the log-ratio is genetically the same trait in both,
+which is the truth in these simulated data.
+These models need a lot of data: in simulations with 600 animals per sex,
+cross-sex correlations were pulled toward zero.
+
+## 8. Choosing the ilr basis
+
+You never need to choose a basis. Every summary above is the same whatever
+basis is used. You can still supply one, including a basis from the
+`compositions` package:
+
+```{r basis}
+Psi <- comp_ilr_basis(4, parts = parts)
+round(Psi, 3)
+```
+
+Heritabilities of the individual ilr coordinates (`z1`, `z2`, ...) do depend
+on the basis, which is why `compQG` does not report them.
