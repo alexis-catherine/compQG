@@ -113,6 +113,18 @@ fit <- fit_comp_animal(dat, parts = parts, pedigree = ped,
 fit
 ```
 
+Before reading any results, check that the chain has converged.
+`comp_diagnostics()` runs the usual checks in one call and starts with a
+short verdict; `comp_diagnostics(fit, file = "out/fit1")` also writes the
+report to a text file and trace plots to a PDF:
+
+```{r diagnostics}
+d <- comp_diagnostics(fit)
+d$verdict
+```
+
+With a chain this short, the checks fail, as they should.
+
 The default prior is parameter-expanded (`prior = "px"`). In simulations the
 alternative inverse-Wishart prior (`prior = "iw"`) pulled weak
 heritabilities up and genetic correlations toward zero.
@@ -130,10 +142,15 @@ s <- compQG(fit, n_mc = 500, seed = 1)
 s
 ```
 
-`summary(fit)` is MCMCglmm's own summary of the model on the ilr scale:
-DIC, the genetic and residual covariance matrices of the coordinates
-`z1`, `z2`, ..., and the fixed effects with pMCMC, followed by a key to
-which contrast each coordinate is. Those numbers depend on the basis.
+`summary(fit)` is MCMCglmm's own summary of the model: DIC, the genetic
+(G) and residual (R) covariance matrices, and the fixed effects with
+pMCMC. That model is fitted to the D - 1 ilr coordinates, not to the
+parts, so its "traits" are `z1`, `z2`, ... rather than part names. Each
+coordinate is a contrast between groups of parts. The key printed at the
+end says which: `z1 = neut / lymph+mono+eos` compares neutrophils with the
+geometric mean of the other three. These numbers depend on the basis, so
+use them to check the fit (convergence, effective sample sizes, fixed
+effects), and use `compQG()` for results about the parts.
 
 ```{r mcmcglmm-summary}
 summary(fit)
@@ -148,7 +165,7 @@ How to read the rows:
 | `gmax_share`, `gmax[part]` | Share of genetic variance along the leading genetic direction, and its loadings |
 | `h2_prop[part]` | Heritability of the proportion of that part |
 | `rG_prop[a/b]` | Genetic correlation between the proportions of two parts |
-| `h2_coord[a+b / c]`, `rG_coord[x ~ y]` | Only with `coords = TRUE`: heritability of one ilr coordinate, and genetic correlation between two (section 8) |
+| `h2_coord[a+b / c]`, `rG_coord[x ~ y]` | Only with `coords = TRUE`: heritability of one ilr coordinate, and genetic correlation between two (section 9) |
 | `rG_logratio[a/c ~ b/c]` | Only with `logratios = ...`: genetic correlation between two log-ratios you name (below) |
 
 Proportion-scale summaries use Monte Carlo draws. The seed is printed so
@@ -289,7 +306,57 @@ which is the truth in these simulated data.
 These models need a lot of data: in simulations with 600 animals per sex,
 cross-sex correlations were pulled toward zero.
 
-## 8. Choosing the ilr basis
+## 8. An outside trait: does the composition share genetics with it?
+
+To ask whether a trait such as body mass index shares genetic variation
+with the composition, fit both together with `traits`. The genetic and
+residual matrices then cover the ilr coordinates and the trait jointly.
+Here we simulate a trait whose genetic value partly tracks the genetic
+value of log(neut / lymph):
+
+```{r trait-sim}
+bv <- attr(dat, "breeding_values")[dat$animal, ]      # ilr-scale genetic values
+Psi <- attr(dat, "params")$basis
+g_lr <- drop(bv %*% (t(Psi) %*% c(1, -1, 0, 0)))       # genetic log(neut/lymph)
+own <- MCMCglmm::rbv(ped[1:3], 0.3)[match(dat$animal, ped$animal)]
+dat$bmi <- 25 + g_lr + own + rnorm(nrow(dat))
+```
+
+```{r trait-fit}
+fit_bmi <- fit_comp_animal(dat, parts, ped, traits = "bmi",
+                           nitt = 3000, burnin = 1000, thin = 2)
+s_bmi <- compQG(fit_bmi, n_mc = 300, seed = 1)
+s_bmi[grepl("trait|R2_genetic", s_bmi$parameter), ]
+```
+
+The new rows are:
+
+| Name | Meaning |
+| --- | --- |
+| `h2_trait[bmi]` | Heritability of the trait |
+| `R2_genetic[bmi]` | Share of the trait's genetic variance explained by the composition's genetic values, all parts at once; basis-free |
+| `rG_prop_trait[bmi ~ part]` | Genetic correlation between the trait and that part's proportion |
+| `rG_logratio_trait[bmi ~ a/b]` | Genetic correlation between the trait and log(a / b); add your own log-ratios with `logratios =` |
+
+The proportion-scale correlations are what most readers expect, but they
+carry the unit sum: the genetic covariances of one trait with all the
+parts add up to zero, so if one part is positively correlated with the
+trait, another must be negative. The log-ratio correlations are free of
+that, and here pick out log(neut / lymph), the log-ratio the trait was
+built on. `R2_genetic` answers the overall question, "how much of the
+trait's genetic variance runs through the composition?", in one number.
+Missing trait values are allowed, and `covariates`, `by` and `random`
+work as before.
+
+Counts and binary or ordered traits are supported with `trait_family`,
+for example `traits = c("bmi", "n_infections", "diabetic")` with
+`trait_family = c("gaussian", "poisson", "threshold")`. Their
+heritabilities and correlations are on the latent scale (log scale for
+counts, liability scale for threshold traits); the QGglmm package converts
+them to the observed scale. These traits mix more slowly, so run longer
+chains.
+
+## 9. Choosing the ilr basis
 
 You never need to choose a basis. Every summary above is the same whatever
 basis is used. You can still supply one, including a basis from the

@@ -14,6 +14,8 @@ fit_comp_animal(
   by = NULL,
   repeated = FALSE,
   basis = NULL,
+  traits = NULL,
+  trait_family = "gaussian",
   drop_incomplete = FALSE,
   scale_covariates = FALSE,
   prior = c("px", "iw"),
@@ -73,6 +75,31 @@ name; otherwise they are taken in the order of \code{parts}. Defaults to
 the pivot basis
 in the order of \code{parts}. The summaries from \code{\link[=comp_posterior]{comp_posterior()}} do not
 depend on this choice.}
+
+\item{traits}{Optional names of numeric columns of \code{data} holding other
+traits, such as body mass index, to model jointly with the
+composition. The genetic and residual matrices then cover the ilr
+coordinates and these traits together, and \code{\link[=compQG]{compQG()}} reports each
+trait's heritability, its genetic correlation with each part's
+proportion and with each log-ratio, and the share of its genetic
+variance explained by the composition's genetic values. Missing
+values in these traits are allowed (MCMCglmm imputes them). Each
+trait is centred and rescaled to the average variance of the ilr
+coordinates before fitting, so the shared prior suits both; the
+centres and scales are kept in \code{fit$trait_scaling}. None of the
+reported summaries depend on this rescaling.}
+
+\item{trait_family}{Family of each outside trait: \code{"gaussian"}
+(default), \code{"poisson"} for counts, or \code{"threshold"} for binary or
+ordered categories (a probit liability model). Give one value for all
+traits or one per trait. Non-Gaussian traits are not rescaled. Their
+heritabilities and genetic correlations are on the latent scale (the
+log scale for \code{"poisson"}, the liability scale for \code{"threshold"}); the
+QGglmm package converts latent-scale parameters to the observed scale.
+For \code{"threshold"} traits the residual variance cannot be estimated and
+is fixed at 1, so these traits are placed after all others in the
+model (MCMCglmm's \code{fix} applies to the last block). Non-Gaussian
+traits mix more slowly, so run longer chains.}
 
 \item{drop_incomplete}{If \code{FALSE} (default), stop when some records have
 missing parts, covariates or ids, or ids not in the pedigree, with a

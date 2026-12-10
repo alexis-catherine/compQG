@@ -2,9 +2,11 @@
 
 S3method(print,compQG_summary)
 S3method(print,comp_animal)
+S3method(print,comp_diagnostics)
 S3method(print,summary.comp_animal)
 S3method(summary,comp_animal)
 export(compQG)
+export(comp_diagnostics)
 export(comp_ilr)
 export(comp_ilr_basis)
 export(comp_ilr_inv)

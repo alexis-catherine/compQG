@@ -71,6 +71,29 @@
 #'   the pivot basis
 #'   in the order of `parts`. The summaries from [comp_posterior()] do not
 #'   depend on this choice.
+#' @param traits Optional names of numeric columns of `data` holding other
+#'   traits, such as body mass index, to model jointly with the
+#'   composition. The genetic and residual matrices then cover the ilr
+#'   coordinates and these traits together, and [compQG()] reports each
+#'   trait's heritability, its genetic correlation with each part's
+#'   proportion and with each log-ratio, and the share of its genetic
+#'   variance explained by the composition's genetic values. Missing
+#'   values in these traits are allowed (MCMCglmm imputes them). Each
+#'   trait is centred and rescaled to the average variance of the ilr
+#'   coordinates before fitting, so the shared prior suits both; the
+#'   centres and scales are kept in `fit$trait_scaling`. None of the
+#'   reported summaries depend on this rescaling.
+#' @param trait_family Family of each outside trait: `"gaussian"`
+#'   (default), `"poisson"` for counts, or `"threshold"` for binary or
+#'   ordered categories (a probit liability model). Give one value for all
+#'   traits or one per trait. Non-Gaussian traits are not rescaled. Their
+#'   heritabilities and genetic correlations are on the latent scale (the
+#'   log scale for `"poisson"`, the liability scale for `"threshold"`); the
+#'   QGglmm package converts latent-scale parameters to the observed scale.
+#'   For `"threshold"` traits the residual variance cannot be estimated and
+#'   is fixed at 1, so these traits are placed after all others in the
+#'   model (MCMCglmm's `fix` applies to the last block). Non-Gaussian
+#'   traits mix more slowly, so run longer chains.
 #' @param drop_incomplete If `FALSE` (default), stop when some records have
 #'   missing parts, covariates or ids, or ids not in the pedigree, with a
 #'   count of each. If `TRUE`, drop those records and report how many.
@@ -108,6 +131,7 @@
 fit_comp_animal <- function(data, parts, pedigree, id = "animal",
                             covariates = NULL, random = NULL, by = NULL,
                             repeated = FALSE, basis = NULL,
+                            traits = NULL, trait_family = "gaussian",
                             drop_incomplete = FALSE,
                             scale_covariates = FALSE,
                             prior = c("px", "iw"),
@@ -131,6 +155,16 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
     stop("`by` must be a single column name.", call. = FALSE)
   }
   extra <- unique(c(covariates, random, by))
+  if (!is.null(traits)) {
+    if (!is.character(traits) || anyDuplicated(traits)) {
+      stop("`traits` must be distinct column names.", call. = FALSE)
+    }
+    clash <- intersect(traits, c(parts, extra, id))
+    if (length(clash)) {
+      stop("`traits` cannot also be parts, covariates, random effects, `by` ",
+           "or the id: ", paste(clash, collapse = ", "), call. = FALSE)
+    }
+  }
   if (length(id) != 1 || !is.character(id)) {
     stop("`id` must be a single column name.", call. = FALSE)
   }
@@ -143,7 +177,7 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
          else "Name the id column with `id = `. ",
          "The ids must match the first column of `pedigree`.", call. = FALSE)
   }
-  missing_cols <- setdiff(c(parts, extra), names(data))
+  missing_cols <- setdiff(c(parts, extra, traits), names(data))
   if (length(missing_cols) > 0) {
     stop("Columns not found in `data`: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
@@ -160,6 +194,42 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
         rep(FALSE, nrow(data)),
     "missing id" = is.na(data[[id]]),
     "id not in `pedigree`" = !is.na(data[[id]]) & !data[[id]] %in% ped$animal)
+  families <- c("gaussian", "poisson", "threshold")
+  if (length(traits)) {
+    if (!length(trait_family) %in% c(1, length(traits)) ||
+        !all(trait_family %in% families)) {
+      stop("`trait_family` must be one of ",
+           paste0('"', families, '"', collapse = ", "),
+           ", given once or once per trait.", call. = FALSE)
+    }
+    trait_family <- rep_len(trait_family, length(traits))
+    for (j in seq_along(traits)) {
+      x <- data[[traits[j]]]
+      if (trait_family[j] == "threshold") {
+        if (is.logical(x)) x <- as.integer(x)
+        if (is.factor(x)) x <- as.integer(x) - 1L
+        if (!is.numeric(x) || any(x != round(x), na.rm = TRUE) ||
+            length(unique(stats::na.omit(x))) < 2) {
+          stop("Threshold trait `", traits[j], "` must be binary or ordered ",
+               "categories (0/1, logical, or a factor).", call. = FALSE)
+        }
+        data[[traits[j]]] <- x
+      } else if (!is.numeric(x)) {
+        stop("`traits` must be numeric columns: ", traits[j], call. = FALSE)
+      } else if (trait_family[j] == "poisson" &&
+                 any(x < 0 | x != round(x), na.rm = TRUE)) {
+        stop("Poisson trait `", traits[j], "` must hold non-negative whole ",
+             "numbers (counts).", call. = FALSE)
+      }
+    }
+    # Gaussian traits first, then Poisson, then threshold, so the fixed
+    # residual variances of threshold traits form the last block.
+    ord <- order(match(trait_family, families))
+    traits <- traits[ord]
+    trait_family <- trait_family[ord]
+  } else {
+    trait_family <- NULL
+  }
   bad <- Reduce(`|`, problems)
   if (any(bad)) {
     counts <- vapply(problems, sum, numeric(1))
@@ -199,7 +269,12 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   resp <- paste0("z", seq_len(k))
 
   # These names are used by the model itself, so user columns cannot have them.
-  reserved <- intersect(extra, c("animal", "permanent", "trait", "units", resp))
+  reserved <- intersect(c(extra, traits),
+                        c("animal", "permanent", "trait", "units", resp))
+  if (length(traits) && any(make.names(traits) != traits)) {
+    stop("`traits` names must be plain R names (letters, digits, dots and ",
+         "underscores, not starting with a digit).", call. = FALSE)
+  }
   if (!is.null(by) && by %in% c(covariates, random)) {
     stop("`by` cannot also be a covariate or random effect; it already gets ",
          "its own mean and variance components.", call. = FALSE)
@@ -217,6 +292,27 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   model_data <- data.frame(animal = data[[id]], unclass(Z)[, , drop = FALSE],
                            data[extra], stringsAsFactors = FALSE)
   names(model_data)[1 + seq_len(k)] <- resp
+  # Outside traits: centre them and rescale them to the average variance of
+  # the ilr coordinates, so the isotropic prior suits every response.
+  trait_scaling <- NULL
+  if (length(traits)) {
+    target_sd <- sqrt(mean(apply(Z, 2, var)))
+    trait_scaling <- list()
+    for (v in traits[trait_family == "gaussian"]) {
+      x <- data[[v]]
+      if (sum(!is.na(x)) < 3 || stats::sd(x, na.rm = TRUE) == 0) {
+        stop("Trait `", v, "` needs at least three distinct values.",
+             call. = FALSE)
+      }
+      ctr <- mean(x, na.rm = TRUE)
+      sc <- stats::sd(x, na.rm = TRUE) / target_sd
+      trait_scaling[[v]] <- c(centre = ctr, scale = sc)
+      model_data[[v]] <- (x - ctr) / sc
+    }
+    for (v in traits[trait_family != "gaussian"]) model_data[[v]] <- data[[v]]
+  }
+  resp_all <- c(resp, traits)
+  m <- length(resp_all)
   check_covariates(model_data, covariates, by, scale_covariates)
   covariate_scaling <- NULL
   if (scale_covariates) {
@@ -252,7 +348,7 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # a separate slope per coordinate for each covariate.
   means <- if (is.null(by)) "trait - 1" else paste0("trait:", by, " - 1")
   rhs <- c(means, if (length(covariates)) paste0("trait:", covariates))
-  fixed <- as.formula(paste0("cbind(", paste(resp, collapse = ", "), ") ~ ",
+  fixed <- as.formula(paste0("cbind(", paste(resp_all, collapse = ", "), ") ~ ",
                              paste(rhs, collapse = " + ")))
 
   # Random effects. With `by`, the genetic term covers trait x group, so it
@@ -278,19 +374,26 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # Variance components, in the order MCMCglmm stores them: the random
   # terms in formula order, then the residual structures.
   components <- c("animal", other_terms, units_names)
-  dims <- c(k * n_groups, rep(k, length(other_terms)), rep(k, length(units_names)))
+  dims <- c(m * n_groups, rep(m, length(other_terms)), rep(m, length(units_names)))
   names(dims) <- components
 
   # Prior scale from the average coordinate variance. Using the trace keeps
   # the scale isotropic, so it does not favour any basis.
   scale <- mean(apply(Z, 2, var)) / 2
+  # Non-Gaussian traits live on a latent scale with residual variance near
+  # 1 (fixed at 1 for threshold traits), so their prior scale is 1.
+  scale <- c(rep(scale, k), ifelse(trait_family == "gaussian", scale, 1))
+  fix <- if (any(trait_family == "threshold")) {
+    k + which(trait_family == "threshold")[1]
+  } else NULL
 
   mcmc_args <- c(
     list(fixed = fixed, random = random_formula, rcov = rcov_formula,
-         family = rep("gaussian", k), pedigree = ped, data = model_data,
+         family = c(rep("gaussian", k), trait_family), pedigree = ped,
+         data = model_data,
          prior = comp_prior(scale, prior,
-                            g_dims = c(k * n_groups, rep(k, length(other_terms))),
-                            r_dims = rep(k, length(units_names))),
+                            g_dims = c(m * n_groups, rep(m, length(other_terms))),
+                            r_dims = rep(m, length(units_names)), fix = fix),
          nitt = nitt, burnin = burnin, thin = thin),
     list(...))
   # Draw the chain's seed from the session's random stream, so that
@@ -305,10 +408,11 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
     stop("Unexpected number of variance parameters in the fitted model.",
          call. = FALSE)
   }
-  if (!is.null(by)) check_by_order(model, resp, by, levels_by)
+  if (!is.null(by)) check_by_order(model, resp_all, by, levels_by)
 
   out <- list(model = model, basis = basis, user_basis = user_basis,
-              parts = parts,
+              parts = parts, traits = traits, trait_family = trait_family,
+              trait_scaling = trait_scaling,
               covariates = covariates, covariate_scaling = covariate_scaling,
               components = components, dims = dims,
               by = by, levels = levels_by,
@@ -323,17 +427,24 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
 # Priors (internal). `g_dims` and `r_dims` give the dimension of each
 # random-effect and residual covariance matrix, in formula order. Every
 # matrix gets the same isotropic scale.
-comp_prior <- function(scale, prior = c("px", "iw"), g_dims, r_dims) {
+comp_prior <- function(scale, prior = c("px", "iw"), g_dims, r_dims,
+                       fix = NULL) {
   prior <- match.arg(prior)
+  # `scale` is one value, or one per response; with `by` the genetic matrix
+  # repeats the responses once per group (trait index fastest).
   G <- lapply(g_dims, function(d) {
-    g <- list(V = diag(d) * scale, nu = d)
+    g <- list(V = diag(rep_len(scale, d), d), nu = d)
     if (prior == "px") {
       g <- c(g, list(alpha.mu = rep(0, d), alpha.V = diag(d) * 1000))
     }
     g
   })
   names(G) <- paste0("G", seq_along(G))
-  R <- lapply(r_dims, function(d) list(V = diag(d) * scale, nu = d))
+  R <- lapply(r_dims, function(d) {
+    rr <- list(V = diag(rep_len(scale, d), d), nu = d)
+    if (!is.null(fix)) rr$fix <- fix
+    rr
+  })
   # MCMCglmm wants a single R prior as a plain list, several as R1, R2, ...
   if (length(R) == 1) R <- R[[1]] else names(R) <- paste0("R", seq_along(R))
   list(G = G, R = R)
@@ -373,8 +484,9 @@ draw_covariances <- function(model, s, dims) {
 # records trait by trait: all records for z1, then all records for z2, ...
 fixed_design <- function(model) as.matrix(model$X)
 
-# Predicted ilr-scale mean of every record from the fixed effects of
-# posterior draw `s`: an n x k matrix (internal).
+# Predicted mean of every record from the fixed effects of posterior draw
+# `s`: an n x m matrix, one column per response (the k ilr coordinates,
+# then any outside traits) (internal).
 fixed_predictions <- function(model, X, k, s) {
   beta <- model$Sol[s, seq_len(ncol(X))]
   matrix(X %*% beta, ncol = k)

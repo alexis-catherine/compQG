@@ -314,3 +314,107 @@ test_that("pedigrees are tidied: named columns, 0 codes, founders, order", {
   loop <- data.frame(animal = c("a", "b"), dam = c("b", "a"), sire = NA)
   expect_error(compQG:::check_pedigree(loop), "loop")
 })
+
+test_that("outside traits are fitted jointly with the composition", {
+  skip_on_cran()
+  set.seed(14)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.2)))
+  parts <- c("a", "b", "c")
+  dat$bmi <- 25 + rnorm(nrow(dat), 0, 3)
+  dat$bmi[1:5] <- NA                            # missing trait values are fine
+  fit <- fit_comp_animal(dat, parts, ped, traits = "bmi",
+                         nitt = 300, burnin = 100, thin = 2)
+  expect_equal(fit$traits, "bmi")
+  expect_equal(unname(fit$dims), c(3, 3))
+  expect_equal(unname(fit$trait_scaling$bmi["centre"]),
+               mean(dat$bmi, na.rm = TRUE))
+  expect_output(print(fit), "Outside traits")
+  s <- compQG(fit, n_mc = 100)
+  expect_true(all(c("h2_trait[bmi]", "R2_genetic[bmi]", "rG_prop_trait[bmi ~ a]",
+                    "rG_logratio_trait[bmi ~ a/b]", "h2_prop[a]")
+                  %in% s$parameter))
+  expect_output(print(s), "Genetic R-squared")
+  expect_output(print(summary(fit)), "trait\\(s\\): `bmi`")
+
+  # with by: per-group trait summaries and a cross-group rG for the trait
+  dat$sex <- rep(c("F", "M"), length.out = nrow(dat))
+  fit_s <- fit_comp_animal(dat, parts, ped, traits = "bmi", by = "sex",
+                           nitt = 300, burnin = 100, thin = 2)
+  s_s <- compQG(fit_s, n_mc = 50, prop_method = "delta")
+  expect_true(all(c("F:h2_trait[bmi]", "M:R2_genetic[bmi]", "rG_F_M[bmi]",
+                    "rG_F_M[a/b]") %in% s_s$parameter))
+
+  dat$txt <- "x"
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "txt"), "numeric")
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "a"), "cannot also")
+})
+
+test_that("non-Gaussian outside traits: poisson and threshold", {
+  skip_on_cran()
+  set.seed(15)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.2)))
+  parts <- c("a", "b", "c")
+  dat$cnt <- rpois(nrow(dat), 3)
+  dat$sick <- rbinom(nrow(dat), 1, 0.3) == 1          # logical is fine
+  dat$bmi <- rnorm(nrow(dat), 25, 3)
+  # given in any order; fitted as gaussian, poisson, threshold
+  fit <- fit_comp_animal(dat, parts, ped, traits = c("sick", "cnt", "bmi"),
+                         trait_family = c("threshold", "poisson", "gaussian"),
+                         nitt = 300, burnin = 100, thin = 2)
+  expect_equal(fit$traits, c("bmi", "cnt", "sick"))
+  expect_equal(fit$trait_family, c("gaussian", "poisson", "threshold"))
+  expect_equal(names(fit$trait_scaling), "bmi")
+  # the threshold trait's residual variance is fixed at 1
+  expect_true(all(fit$model$VCV[, "traitsick:traitsick.units"] == 1))
+  s <- compQG(fit, n_mc = 50, prop_method = "delta")
+  expect_true(all(c("h2_trait[cnt]", "h2_trait[sick]", "R2_genetic[sick]",
+                    "rG_traits[cnt ~ sick]") %in% s$parameter))
+  expect_output(print(s), "latent scale")
+
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "bmi",
+                               trait_family = "poisson"), "whole")
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "bmi",
+                               trait_family = "binomial"), "must be one of")
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "bmi",
+                               trait_family = "threshold"), "binary or ordered")
+})
+
+test_that("comp_diagnostics() reports a verdict, files and original units", {
+  skip_on_cran()
+  set.seed(16)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.2)))
+  parts <- c("a", "b", "c")
+  dat$yr <- sample(1999:2001, nrow(dat), TRUE)
+  dat$bmi <- 25 + 0.5 * (dat$yr - 2000) + rnorm(nrow(dat))
+  fit <- fit_comp_animal(dat, parts, ped, covariates = "yr",
+                         scale_covariates = TRUE, traits = "bmi",
+                         nitt = 600, burnin = 100, thin = 5)
+  prefix <- file.path(tempdir(), "diag", "m1")
+  expect_message(d <- comp_diagnostics(fit, file = prefix), "Wrote")
+  expect_true(file.exists(paste0(prefix, "_diagnostics.txt")))
+  expect_true(file.exists(paste0(prefix, "_traces.pdf")))
+  expect_equal(grDevices::dev.cur()[[1]], 1)          # no device left open
+  expect_s3_class(d, "comp_diagnostics")
+  expect_equal(nrow(d$verdict), 3)
+  expect_output(print(d), "Smallest effective sample size")
+  expect_output(print(d), "Fixed effects in original units")
+
+  # back-transformed fixed effects give the same predictions in raw units
+  fo <- d$fixed_original
+  Sol <- colMeans(fit$model$Sol)
+  sc <- fit$covariate_scaling$yr; ts <- fit$trait_scaling$bmi
+  x <- 2001
+  pred_scaled <- Sol["traitbmi"] + Sol["traitbmi:yr"] *
+    (x - sc["centre"]) / sc["scale"]
+  pred_orig <- fo$mean[fo$effect == "traitbmi"] +
+    fo$mean[fo$effect == "traitbmi:yr"] * x
+  expect_equal(unname(pred_orig), unname(pred_scaled * ts["scale"] + ts["centre"]))
+  expect_equal(fo$mean[fo$effect == "traitbmi:yr"], 0.5, tolerance = 0.3)
+
+  # plain MCMCglmm models work too
+  expect_s3_class(comp_diagnostics(fit$model), "comp_diagnostics")
+  expect_error(comp_diagnostics(1), "MCMCglmm")
+})

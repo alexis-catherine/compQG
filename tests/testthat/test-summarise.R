@@ -126,3 +126,40 @@ test_that("named log-ratios: h2 and rG are basis-free and match the clr", {
   expect_error(compQG:::parse_logratios("p1/p9", parts), "Unknown part")
   expect_error(compQG:::parse_logratios("p1+p2/p2", parts), "only once")
 })
+
+test_that("outside-trait summaries match their definitions", {
+  tp <- comp_params(c(a = 0.5, b = 0.3, c = 0.15, d = 0.05), structure = "pleio")
+  B <- tp$basis; k <- ncol(B)
+  b <- drop(t(B) %*% c(1, -1, 0, 0))            # trait tracks log(a / b)
+  g <- drop(tp$VA %*% b)
+  VAx <- drop(t(b) %*% tp$VA %*% b) + 0.2
+  VA <- rbind(cbind(tp$VA, g), c(g, VAx))
+  VR <- rbind(cbind(tp$VR, 0), c(rep(0, k), 0.8))
+  V <- list(animal = VA, units = VR)
+  s <- compQG:::comp_summaries(c(tp$mu, 0), V, B, "delta", traits = "x")
+  expect_equal(unname(s["h2_trait[x]"]), VAx / (VAx + 0.8))
+  expect_equal(unname(s["R2_genetic[x]"]),
+               drop(t(g) %*% solve(tp$VA, g)) / VAx)
+  # all of x's composition-linked genetics is in log(a / b): rG with it is
+  # sqrt(R2)
+  expect_equal(unname(s["rG_logratio_trait[x ~ a/b]"]),
+               sqrt(unname(s["R2_genetic[x]"])))
+  # proportion-scale covariances with the trait sum to zero across parts
+  bt <- to_proportion_scale(tp$mu, tp$VA, tp$VR, B, "delta")
+  cov_y <- drop(bt$J %*% g)
+  expect_equal(sum(cov_y), 0)
+  expect_equal(unname(s["rG_prop_trait[x ~ a]"]),
+               cov_y[1] / sqrt(bt$VA[1, 1] * VAx))
+  # the compositional summaries are unchanged by adding the trait
+  s0 <- compQG:::comp_summaries(tp$mu, list(animal = tp$VA, units = tp$VR),
+                                B, "delta")
+  expect_equal(s[names(s0)], s0)
+  # basis-free: the same under a rotated basis
+  Q <- qr.Q(qr(matrix(c(2, 1, 0, 1, 3, 1, 0, 1, 4), 3)))
+  Qf <- diag(k + 1); Qf[1:k, 1:k] <- Q
+  V2 <- lapply(V, function(M) t(Qf) %*% M %*% Qf)
+  s2 <- compQG:::comp_summaries(c(drop(t(Q) %*% tp$mu), 0), V2, B %*% Q,
+                                "delta", traits = "x")
+  keep <- grepl("trait|R2_genetic", names(s))
+  expect_equal(s2[names(s)[keep]], s[keep])
+})

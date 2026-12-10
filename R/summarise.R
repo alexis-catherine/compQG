@@ -74,6 +74,7 @@ to_proportion_scale <- function(mu, VA, VR, basis,
     centre <- if (is.matrix(mu)) colMeans(mu) else mu
     Ey <- drop(comp_ilr_inv(centre, basis))
     J <- ilr_jacobian(Ey, basis)
+    EJ <- J
     VAy <- J %*% VA %*% t(J)
     VF <- if (fixed_variance == "include") fixed_effect_cov(mu, k) else 0
     VPy <- J %*% (VP + VF) %*% t(J)
@@ -104,7 +105,7 @@ to_proportion_scale <- function(mu, VA, VR, basis,
   parts <- rownames(basis)
   dimnames(VAy) <- dimnames(VPy) <- list(parts, parts)
   list(VA = VAy, VP = VPy, h2 = diag(VAy) / diag(VPy), rG = cov2cor(VAy),
-       mean = Ey)
+       mean = Ey, J = EJ)
 }
 
 # All summaries for one set of parameters, as a named numeric vector
@@ -114,8 +115,18 @@ to_proportion_scale <- function(mu, VA, VR, basis,
 comp_summaries <- function(mu, V, basis, prop_method = "exact",
                            n_mc = 5000, gmax_ref = NULL,
                            fixed_variance = "exclude", coords = FALSE,
-                           logratios = NULL, fixed_share = FALSE) {
+                           logratios = NULL, fixed_share = FALSE,
+                           traits = NULL) {
   D <- nrow(basis)
+  k <- ncol(basis)
+  # With outside traits, V and mu cover the k ilr coordinates and then the
+  # traits. The compositional summaries use the coordinate block only.
+  if (length(traits)) {
+    V_full <- V
+    mu_full <- mu
+    V <- lapply(V, function(M) M[seq_len(k), seq_len(k), drop = FALSE])
+    mu <- if (is.matrix(mu)) mu[, seq_len(k), drop = FALSE] else mu[seq_len(k)]
+  }
   parts <- rownames(basis)
   if (is.null(parts)) parts <- paste0("p", seq_len(D))
   VA <- V$animal
@@ -173,7 +184,68 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
     h2_lr, prop_other, r2_fixed, gmax, h2_prop, rG_prop,
     if (coords) coord_summaries(VA, VP, basis),
     if (!is.null(logratios)) logratio_summaries(VA, VP, basis, logratios,
-                                                skip_h2 = names(h2_lr)))
+                                                skip_h2 = names(h2_lr)),
+    if (length(traits)) trait_summaries(V_full, mu_full, basis, traits, bt,
+                                        logratios, fixed_variance))
+}
+
+# Summaries for outside traits modelled jointly with the composition
+# (internal). `V` and `mu` cover the k ilr coordinates, then the traits;
+# `bt` is the composition's proportion-scale back-transformation, whose
+# mean Jacobian E[J] maps genetic covariances with the coordinates to
+# genetic covariances with the proportions.
+trait_summaries <- function(V, mu, basis, traits, bt, logratios = NULL,
+                            fixed_variance = "exclude") {
+  k <- ncol(basis)
+  D <- nrow(basis)
+  m <- k + length(traits)
+  parts <- rownames(basis)
+  if (is.null(parts)) parts <- paste0("p", seq_len(D))
+  iz <- seq_len(k)
+  VA <- V$animal
+  VP <- Reduce(`+`, V)
+  if (fixed_variance == "include") VP <- VP + fixed_effect_cov(mu, m)
+  VAz <- VA[iz, iz, drop = FALSE]
+
+  # Log-ratios: every pair, plus any the user named, as weights on the
+  # ilr coordinates (clr weights c become B'c).
+  pr <- pair_index(D)
+  C <- matrix(0, D, nrow(pr))
+  C[cbind(pr[, 1], seq_len(nrow(pr)))] <- 1
+  C[cbind(pr[, 2], seq_len(nrow(pr)))] <- -1
+  colnames(C) <- paste0(parts[pr[, 1]], "/", parts[pr[, 2]])
+  if (!is.null(logratios)) {
+    extra <- logratios[, !colnames(logratios) %in% colnames(C), drop = FALSE]
+    C <- cbind(C, extra)
+  }
+  W <- crossprod(basis, C)
+  var_lr <- colSums(W * (VAz %*% W))
+
+  out <- lapply(seq_along(traits), function(j) {
+    x <- traits[j]
+    ix <- k + j
+    VAx <- VA[ix, ix]
+    g <- VA[iz, ix]                       # genetic covariances with z
+    h2 <- VAx / VP[ix, ix]
+    r2 <- drop(crossprod(g, solve(VAz, g))) / VAx
+    cov_prop <- drop(bt$J %*% g)
+    rg_prop <- cov_prop / sqrt(diag(bt$VA) * VAx)
+    rg_lr <- drop(crossprod(W, g)) / sqrt(var_lr * VAx)
+    c(stats::setNames(h2, paste0("h2_trait[", x, "]")),
+      stats::setNames(r2, paste0("R2_genetic[", x, "]")),
+      stats::setNames(rg_prop, paste0("rG_prop_trait[", x, " ~ ", parts, "]")),
+      stats::setNames(rg_lr, paste0("rG_logratio_trait[", x, " ~ ",
+                                    colnames(C), "]")))
+  })
+  between <- NULL
+  if (length(traits) > 1) {
+    it <- k + seq_along(traits)
+    R <- stats::cov2cor(VA[it, it, drop = FALSE])
+    tp <- pair_index(length(traits))
+    between <- stats::setNames(R[tp], paste0("rG_traits[", traits[tp[, 1]],
+                                             " ~ ", traits[tp[, 2]], "]"))
+  }
+  c(unlist(out), between)
 }
 
 #' Posterior distribution of compositional genetic summaries
@@ -286,6 +358,8 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   model <- fit$model
   basis <- fit$basis
   k <- ncol(basis)
+  traits <- fit$traits
+  m <- k + length(traits)        # responses: ilr coordinates, then traits
   dims <- fit$dims
   S <- nrow(model$VCV)
   idx <- if (is.null(n_draws)) seq_len(S) else
@@ -303,7 +377,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   if (use_predictions) X <- fixed_design(model)
 
   gmax_ref <- lapply(levels_by, function(l) {
-    VA <- group_covariances(V_mean, l, fit)$animal
+    VA <- group_covariances(V_mean, l, fit)$animal[seq_len(k), seq_len(k)]
     drop(basis %*% eigen(VA, symmetric = TRUE)$vectors[, 1])
   })
   names(gmax_ref) <- levels_by
@@ -311,14 +385,14 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   post <- lapply(idx, function(s) {
     V <- draw_covariances(model, s, dims)
     mu_all <- if (use_predictions) {
-      fixed_predictions(model, X, k, s)
+      fixed_predictions(model, X, m, s)
     } else {
-      unname(model$Sol[s, seq_len(k)])
+      unname(model$Sol[s, seq_len(m)])
     }
     if (!by_groups) {
       return(comp_summaries(mu_all, V, basis, prop_method, n_mc,
                             gmax_ref[[1]], fixed_variance, coords,
-                            lr_weights, fixed_share))
+                            lr_weights, fixed_share, traits))
     }
     # One set of summaries per group, then the genetic correlations of each
     # log-ratio between groups.
@@ -326,11 +400,11 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
       x <- comp_summaries(mu_all[fit$groups == l, , drop = FALSE],
                           group_covariances(V, l, fit), basis, prop_method,
                           n_mc, gmax_ref[[l]], fixed_variance, coords,
-                          lr_weights, fixed_share)
+                          lr_weights, fixed_share, traits)
       names(x) <- paste0(l, ":", names(x))
       x
     })
-    c(unlist(per_group), cross_group_rG(V$animal, basis, levels_by))
+    c(unlist(per_group), cross_group_rG(V$animal, basis, levels_by, traits))
   })
   out <- coda::mcmc(do.call(rbind, post))
   attr(out, "seed") <- seed
@@ -344,9 +418,9 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
 # effects, and the group's own residual matrix. Without `by`, returns V.
 group_covariances <- function(V, level, fit) {
   if (is.null(fit$by)) return(V)
-  k <- ncol(fit$basis)
+  m <- ncol(fit$basis) + length(fit$traits)
   g <- match(level, fit$levels)
-  block <- (g - 1) * k + seq_len(k)
+  block <- (g - 1) * m + seq_len(m)
   shared <- setdiff(names(V), c("animal", paste0("units:", fit$levels)))
   c(list(animal = V$animal[block, block, drop = FALSE]), V[shared],
     list(units = V[[paste0("units:", level)]]))
@@ -356,8 +430,9 @@ group_covariances <- function(V, level, fit) {
 # (internal). For log(y_i / y_j) the contrast in ilr coordinates is
 # w = Psi^T (e_i - e_j); its genetic covariance between groups a and b is
 # w' G_ab w. Basis-free, like the other log-ratio summaries.
-cross_group_rG <- function(G, basis, levels_by) {
+cross_group_rG <- function(G, basis, levels_by, traits = NULL) {
   k <- ncol(basis)
+  m <- k + length(traits)
   D <- nrow(basis)
   parts <- rownames(basis)
   if (is.null(parts)) parts <- paste0("p", seq_len(D))
@@ -367,17 +442,27 @@ cross_group_rG <- function(G, basis, levels_by) {
     drop(t(basis) %*% c_clr)
   }, numeric(k))
   W <- matrix(W, nrow = k)
-  block <- function(g) (g - 1) * k + seq_len(k)
+  block <- function(g) (g - 1) * m + seq_len(k)
   gp <- pair_index(length(levels_by))
   out <- lapply(seq_len(nrow(gp)), function(r) {
     a <- block(gp[r, 1]); b <- block(gp[r, 2])
+    # outside traits: plain genetic correlation between groups
+    tr <- vapply(seq_along(traits), function(j) {
+      ia <- (gp[r, 1] - 1) * m + k + j
+      ib <- (gp[r, 2] - 1) * m + k + j
+      G[ia, ib] / sqrt(G[ia, ia] * G[ib, ib])
+    }, numeric(1))
+    if (length(traits)) {
+      names(tr) <- paste0("rG_", levels_by[gp[r, 1]], "_",
+                          levels_by[gp[r, 2]], "[", traits, "]")
+    }
     cov_ab <- colSums(W * (G[a, b] %*% W))
     var_a <- colSums(W * (G[a, a] %*% W))
     var_b <- colSums(W * (G[b, b] %*% W))
     x <- cov_ab / sqrt(var_a * var_b)
     names(x) <- paste0("rG_", levels_by[gp[r, 1]], "_", levels_by[gp[r, 2]],
                        "[", parts[pr[, 1]], "/", parts[pr[, 2]], "]")
-    x
+    c(x, tr)
   })
   unlist(out)
 }

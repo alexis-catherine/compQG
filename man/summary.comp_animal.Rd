@@ -18,8 +18,32 @@ MCMCglmm's summary object, with the coordinate key in
 \description{
 Exactly what \code{summary()} gives for the underlying MCMCglmm model (DIC,
 variance components and fixed effects, with intervals, effective sample
-sizes and pMCMC), followed by a key saying which contrast each ilr
-coordinate (\code{z1}, \code{z2}, ...) represents. These numbers are on the ilr
-scale and depend on the basis. For heritabilities and genetic
-correlations, use \code{\link[=compQG]{compQG()}}.
+sizes and pMCMC), followed by a key to the coordinates. For
+heritabilities and genetic correlations of the parts, use \code{\link[=compQG]{compQG()}}.
 }
+\section{Reading the output}{
+
+The model is not fitted to the parts themselves. A composition with \code{D}
+parts is mapped to \code{D - 1} isometric log-ratio (ilr) coordinates, and
+MCMCglmm models those. In its output they are the "traits" \code{z1}, \code{z2},
+..., so a row such as \code{traitz1:traitz2.animal} is the genetic covariance
+between coordinates 1 and 2, and \code{traitz1} in the location effects is
+the mean of coordinate 1.
+
+Each coordinate is a contrast between groups of parts, not a single
+part. The key printed at the end says which: \code{z1 = neut / lymph+mono+eos}
+means that \code{z1} compares neutrophils with the geometric mean of the
+other three parts (on the log scale, suitably scaled). With the default
+pivot basis, coordinate \code{j} contrasts part \code{j} with all the parts after
+it in \code{parts}, so the coordinates change if you reorder the parts; with
+\code{\link[=comp_sbp_basis]{comp_sbp_basis()}} they are the balances you chose.
+
+That is why these numbers depend on the basis, while everything
+\code{\link[=compQG]{compQG()}} reports (heritabilities of log-ratios and proportions, genetic
+correlations, g_max) does not. Use this summary to check the fit itself:
+convergence, effective sample sizes, and the size and sign of fixed
+effects. Outside traits fitted with \verb{traits =} appear under their own
+names after the coordinates, centred and rescaled (see
+\code{fit$trait_scaling}).
+}
+

@@ -10,6 +10,10 @@ print.comp_animal <- function(x, ...) {
       "\n", sep = "")
   cat("  Records: ", x$n_records, " on ", x$n_individuals,
       " individuals\n", sep = "")
+  if (length(x$traits)) {
+    cat("  Outside traits (joint model): ", paste(x$traits, collapse = ", "),
+        "\n", sep = "")
+  }
   if (length(x$covariates)) {
     cat("  Covariates: ", paste(x$covariates, collapse = ", "), "\n", sep = "")
   }
@@ -62,6 +66,11 @@ compQG <- function(fit, prob = 0.95, ...) {
   attr(out, "seed") <- attr(post, "seed")
   attr(out, "prop_method") <- attr(post, "prop_method")
   attr(out, "fixed_variance") <- attr(post, "fixed_variance")
+  if (length(fit$traits)) {
+    attr(out, "trait_family") <- stats::setNames(
+      if (is.null(fit$trait_family)) rep("gaussian", length(fit$traits))
+      else fit$trait_family, fit$traits)
+  }
   class(out) <- c("compQG_summary", "data.frame")
   out
 }
@@ -70,10 +79,32 @@ compQG <- function(fit, prob = 0.95, ...) {
 #'
 #' Exactly what `summary()` gives for the underlying MCMCglmm model (DIC,
 #' variance components and fixed effects, with intervals, effective sample
-#' sizes and pMCMC), followed by a key saying which contrast each ilr
-#' coordinate (`z1`, `z2`, ...) represents. These numbers are on the ilr
-#' scale and depend on the basis. For heritabilities and genetic
-#' correlations, use [compQG()].
+#' sizes and pMCMC), followed by a key to the coordinates. For
+#' heritabilities and genetic correlations of the parts, use [compQG()].
+#'
+#' @section Reading the output:
+#' The model is not fitted to the parts themselves. A composition with `D`
+#' parts is mapped to `D - 1` isometric log-ratio (ilr) coordinates, and
+#' MCMCglmm models those. In its output they are the "traits" `z1`, `z2`,
+#' ..., so a row such as `traitz1:traitz2.animal` is the genetic covariance
+#' between coordinates 1 and 2, and `traitz1` in the location effects is
+#' the mean of coordinate 1.
+#'
+#' Each coordinate is a contrast between groups of parts, not a single
+#' part. The key printed at the end says which: `z1 = neut / lymph+mono+eos`
+#' means that `z1` compares neutrophils with the geometric mean of the
+#' other three parts (on the log scale, suitably scaled). With the default
+#' pivot basis, coordinate `j` contrasts part `j` with all the parts after
+#' it in `parts`, so the coordinates change if you reorder the parts; with
+#' [comp_sbp_basis()] they are the balances you chose.
+#'
+#' That is why these numbers depend on the basis, while everything
+#' [compQG()] reports (heritabilities of log-ratios and proportions, genetic
+#' correlations, g_max) does not. Use this summary to check the fit itself:
+#' convergence, effective sample sizes, and the size and sign of fixed
+#' effects. Outside traits fitted with `traits =` appear under their own
+#' names after the coordinates, centred and rescaled (see
+#' `fit$trait_scaling`).
 #'
 #' @param object A `comp_animal` object.
 #' @param ... Passed to MCMCglmm's summary method.
@@ -86,6 +117,7 @@ summary.comp_animal <- function(object, ...) {
   if (is.null(lab)) lab <- contrast_labels(object$basis)
   attr(out, "coord_key") <- stats::setNames(lab, colnames(object$basis))
   attr(out, "covariate_scaling") <- object$covariate_scaling
+  attr(out, "traits") <- object$traits
   class(out) <- c("summary.comp_animal", class(out))
   out
 }
@@ -101,6 +133,11 @@ print.summary.comp_animal <- function(x, ...) {
     cat("Covariate(s) ", paste0("`", names(sc), "`", collapse = ", "),
         " were centred and scaled, so their slopes are per standard ",
         "deviation.\n", sep = "")
+  }
+  if (length(attr(x, "traits"))) {
+    cat("Outside trait(s): ", paste0("`", attr(x, "traits"), "`", collapse = ", "),
+        ". Gaussian ones were centred and rescaled before fitting (see ",
+        "fit$trait_scaling).\n", sep = "")
   }
   cat("Use compQG(fit) for heritabilities and genetic correlations.\n")
   invisible(x)
@@ -146,10 +183,20 @@ print.compQG_summary <- function(x, digits = 3, ...) {
                      row.names = FALSE, ...)
   }
 
+  fam <- attr(x, "trait_family")
+  if (any(fam != "gaussian")) {
+    ng <- fam[fam != "gaussian"]
+    msg <- paste0("Trait(s) ", paste0(names(ng), " (", ng, ")", collapse = ", "),
+                  " are summarised on the latent scale: log scale for ",
+                  "poisson, liability scale for threshold. The QGglmm ",
+                  "package converts these to the observed scale.")
+    cat("\n", paste(strwrap(msg, width = getOption("width", 80)),
+                    collapse = "\n"), "\n", sep = "")
+  }
   if (identical(attr(x, "prop_method"), "exact")) {
     cat("\nh2_prop and rG_prop use Monte Carlo draws (seed ", attr(x, "seed"),
         ").\nPass `seed = ", attr(x, "seed"),
-        "` to summary() to get exactly these numbers again.\n", sep = "")
+        "` to compQG() to get exactly these numbers again.\n", sep = "")
   }
   if (any(x$ess < 400, na.rm = TRUE)) {
     cat("\nSome effective sample sizes are below 400; consider a longer chain.\n")
@@ -175,7 +222,19 @@ summary_sections <- c(
                    "forced by the unit sum (when one part rises, the others ",
                    "must fall), so negative values arise even without ",
                    "shared genetics."),
-  cross = "Genetic correlation of each log-ratio between groups.",
+  cross = "Genetic correlation of each log-ratio (and trait) between groups.",
+  trait_h2 = "Heritability of each outside trait.",
+  trait_r2 = paste0("Genetic R-squared: the share of each outside trait's ",
+                    "genetic variance explained by the composition's genetic ",
+                    "values. It summarises the whole composition at once and ",
+                    "does not depend on the basis."),
+  trait_prop = paste0("Genetic correlation between each outside trait and ",
+                      "each part's proportion. Like rG_prop, these are shaped ",
+                      "in part by the unit sum: across parts they cannot all ",
+                      "have the same sign."),
+  trait_lr = paste0("Genetic correlation between each outside trait and each ",
+                    "log-ratio, free of the unit-sum constraint."),
+  traits = "Genetic correlation between outside traits.",
   user_logratio = paste0("Log-ratios you named: heritability and genetic ",
                          "correlations, free of the unit-sum constraint."),
   coord = paste0("ilr coordinates of your basis: heritability and genetic ",
@@ -192,8 +251,14 @@ summary_section <- function(name) {
   out[startsWith(name, "R2_fixed_")] <- "fixed"
   out[startsWith(name, "h2_prop[")] <- "h2_prop"
   out[startsWith(name, "rG_prop[")] <- "rG_prop"
-  out[grepl("^rG_.+_.+\\[", name) & !grepl("^rG_(prop|coord|logratio)\\[",
-                                             name)] <- "cross"
+  out[grepl("^rG_.+_.+\\[", name) &
+        !grepl("^rG_(prop|coord|logratio|prop_trait|logratio_trait)\\[",
+               name)] <- "cross"
+  out[startsWith(name, "h2_trait[")] <- "trait_h2"
+  out[startsWith(name, "R2_genetic[")] <- "trait_r2"
+  out[startsWith(name, "rG_prop_trait[")] <- "trait_prop"
+  out[startsWith(name, "rG_logratio_trait[")] <- "trait_lr"
+  out[startsWith(name, "rG_traits[")] <- "traits"
   out[startsWith(name, "rG_logratio[")] <- "user_logratio"
   # h2 of a named log-ratio that is not a plain pair (contains "+")
   out[startsWith(name, "h2_logratio[") & grepl("+", name, fixed = TRUE)] <-
