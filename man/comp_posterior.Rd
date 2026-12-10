@@ -10,7 +10,8 @@ comp_posterior(
   n_draws = NULL,
   n_mc = 5000,
   seed = NULL,
-  fixed_variance = c("exclude", "include")
+  fixed_variance = c("exclude", "include"),
+  coords = FALSE
 )
 }
 \arguments{
@@ -32,6 +33,15 @@ heritabilities, where variance explained by covariates and group means
 is left out of the phenotypic variance; \code{"include"} to count it. With
 \code{by}, the variance between group means is never included, because each
 group is summarised separately.}
+
+\item{coords}{If \code{TRUE}, also report \code{h2_coord[contrast]}, the
+heritability of each ilr coordinate, labelled by the contrast it
+represents. Unlike every other summary this depends on the basis, so
+it is only meaningful when you chose the basis on purpose: balances
+from \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}, or your own basis. With the default pivot
+basis, only the first coordinate (the first part against all the
+others) is free of the order of the parts; its heritability equals that
+of the first part's centred log-ratio. A warning says so.}
 }
 \value{
 A \link[coda:mcmc]{coda::mcmc} object with one column per summary. The seed is

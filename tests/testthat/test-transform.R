@@ -91,3 +91,48 @@ test_that("the lemon squeezer matches Smithson and Verkuilen for two parts", {
   expect_error(replace_zeros(Y3[1, , drop = FALSE], method = "squeeze"),
                "at least two rows")
 })
+
+test_that("comp_sbp_basis() builds orthonormal balances with labels", {
+  partition <- cbind(c(1, 1, -1, -1), c(1, -1, 0, 0), c(0, 0, 1, -1))
+  rownames(partition) <- c("a", "b", "c", "d")
+  B <- comp_sbp_basis(partition)
+  expect_equal(crossprod(B), diag(3), ignore_attr = TRUE)
+  expect_equal(unname(colSums(B)), rep(0, 3))
+  expect_equal(attr(B, "contrasts"), c("a+b / c+d", "a / b", "c / d"))
+  # balance 1 is sqrt(rs/(r+s)) * log(g(a,b) / g(c,d))
+  y <- c(a = 0.4, b = 0.3, c = 0.2, d = 0.1)
+  z <- comp_ilr(matrix(y, 1, dimnames = list(NULL, names(y))), B)
+  expect_equal(z[1], sqrt(4 / 4) * log(sqrt(0.4 * 0.3) / sqrt(0.2 * 0.1)),
+               ignore_attr = TRUE)
+  # the round trip works
+  expect_equal(c(comp_ilr_inv(z, B)), unname(y))
+})
+
+test_that("comp_sbp_basis() rejects bad partitions", {
+  nested_not <- cbind(c(1, -1, 0, 0), c(1, 0, -1, 0), c(0, 0, 1, -1))
+  rownames(nested_not) <- letters[1:4]
+  expect_error(comp_sbp_basis(nested_not), "not nested")
+  one_sided <- cbind(c(1, 1, 1), c(1, -1, 0))
+  rownames(one_sided) <- letters[1:3]
+  expect_error(comp_sbp_basis(one_sided), "each side")
+  expect_error(comp_sbp_basis(cbind(c(1, -1, 0), c(0, 1, -1))), "Name the rows")
+  expect_error(comp_sbp_basis(matrix(c(1, -1, 2), 3, 1)), "one column fewer")
+})
+
+test_that("the pivot basis is labelled part j against the parts after it", {
+  B <- comp_ilr_basis(4, parts = c("a", "b", "c", "d"))
+  expect_equal(attr(B, "contrasts"), c("a / b+c+d", "b / c+d", "c / d"))
+})
+
+test_that("comp_ilr() matches a named basis to the columns by name", {
+  partition <- cbind(c(1, 1, -1), c(1, -1, 0))
+  rownames(partition) <- c("a", "b", "c")
+  B <- comp_sbp_basis(partition)
+  Y <- matrix(c(0.5, 0.3, 0.2, 0.2, 0.2, 0.6), 2, byrow = TRUE,
+              dimnames = list(NULL, c("a", "b", "c")))
+  expect_equal(comp_ilr(Y[, c("c", "a", "b")], B), comp_ilr(Y, B),
+               ignore_attr = TRUE)
+  # names that are not the part names: rows are used in order, as before
+  Y2 <- Y; colnames(Y2) <- c("x", "y", "z")
+  expect_equal(comp_ilr(Y2, B), comp_ilr(Y, B), ignore_attr = TRUE)
+})

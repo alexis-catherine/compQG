@@ -113,7 +113,7 @@ to_proportion_scale <- function(mu, VA, VR, basis,
 # `gmax_ref` fixes the arbitrary sign of the leading eigenvector.
 comp_summaries <- function(mu, V, basis, prop_method = "exact",
                            n_mc = 5000, gmax_ref = NULL,
-                           fixed_variance = "exclude") {
+                           fixed_variance = "exclude", coords = FALSE) {
   D <- nrow(basis)
   parts <- rownames(basis)
   if (is.null(parts)) parts <- paste0("p", seq_len(D))
@@ -157,7 +157,8 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 
   c(h2_min = min(ev), h2_max = max(ev),
     gmax_share = eg$values[1] / sum(eg$values),
-    h2_lr, prop_other, gmax, h2_prop, rG_prop)
+    h2_lr, prop_other, gmax, h2_prop, rG_prop,
+    if (coords) coord_h2(VA, VP, basis))
 }
 
 #' Posterior distribution of compositional genetic summaries
@@ -203,6 +204,14 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 #'   is left out of the phenotypic variance; `"include"` to count it. With
 #'   `by`, the variance between group means is never included, because each
 #'   group is summarised separately.
+#' @param coords If `TRUE`, also report `h2_coord[contrast]`, the
+#'   heritability of each ilr coordinate, labelled by the contrast it
+#'   represents. Unlike every other summary this depends on the basis, so
+#'   it is only meaningful when you chose the basis on purpose: balances
+#'   from [comp_sbp_basis()], or your own basis. With the default pivot
+#'   basis, only the first coordinate (the first part against all the
+#'   others) is free of the order of the parts; its heritability equals that
+#'   of the first part's centred log-ratio. A warning says so.
 #' @param seed Seed for the Monte Carlo draws. With `NULL`, a seed is
 #'   chosen at random and reported. The random number stream of your
 #'   session is left as it was.
@@ -211,12 +220,21 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
 #' @export
 comp_posterior <- function(fit, prop_method = c("exact", "delta"),
                            n_draws = NULL, n_mc = 5000, seed = NULL,
-                           fixed_variance = c("exclude", "include")) {
+                           fixed_variance = c("exclude", "include"),
+                           coords = FALSE) {
   if (!inherits(fit, "comp_animal")) {
     stop("`fit` must come from fit_comp_animal().", call. = FALSE)
   }
   prop_method <- match.arg(prop_method)
   fixed_variance <- match.arg(fixed_variance)
+  if (coords && !isTRUE(fit$user_basis)) {
+    warning("Coordinate heritabilities depend on the basis, and this model ",
+            "used the default pivot basis, where coordinate j contrasts part ",
+            "j with the parts listed after it. Only the first coordinate ",
+            "does not depend on the order of `parts`. For contrasts chosen ",
+            "on purpose, fit with `basis = comp_sbp_basis(...)`.",
+            call. = FALSE)
+  }
   # Pick a seed if none was given. with_preserve_seed() and local_seed() put
   # the session's random number stream back as it was, so calling this
   # function never changes the random numbers the user gets afterwards.
@@ -259,14 +277,14 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
     }
     if (!by_groups) {
       return(comp_summaries(mu_all, V, basis, prop_method, n_mc,
-                            gmax_ref[[1]], fixed_variance))
+                            gmax_ref[[1]], fixed_variance, coords))
     }
     # One set of summaries per group, then the genetic correlations of each
     # log-ratio between groups.
     per_group <- lapply(levels_by, function(l) {
       x <- comp_summaries(mu_all[fit$groups == l, , drop = FALSE],
                           group_covariances(V, l, fit), basis, prop_method,
-                          n_mc, gmax_ref[[l]], fixed_variance)
+                          n_mc, gmax_ref[[l]], fixed_variance, coords)
       names(x) <- paste0(l, ":", names(x))
       x
     })
@@ -328,4 +346,14 @@ fixed_effect_cov <- function(mu, k) {
   if (!is.matrix(mu) || nrow(mu) < 2) return(matrix(0, k, k))
   M <- sweep(mu, 2, colMeans(mu))
   crossprod(M) / nrow(mu)
+}
+
+# Heritability of each ilr coordinate, named by the contrast it represents
+# (internal). Only meaningful for a basis chosen on purpose.
+coord_h2 <- function(VA, VP, basis) {
+  x <- diag(VA) / diag(VP)
+  lab <- attr(basis, "contrasts")
+  if (is.null(lab)) lab <- contrast_labels(basis)
+  names(x) <- paste0("h2_coord[", lab, "]")
+  x
 }

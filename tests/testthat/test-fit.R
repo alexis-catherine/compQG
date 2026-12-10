@@ -41,15 +41,20 @@ test_that("covariates: proportion-scale summaries average over the data", {
   Z[, 1] <- Z[, 1] + 2 * (dat$x - 10.5)
   dat[c("p1", "p2", "p3")] <- comp_ilr_inv(Z)
   fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3"), pedigree = ped,
-                         covariates = "x", nitt = 600, burnin = 100, thin = 5)
+                         covariates = "x", scale_covariates = TRUE,
+                         nitt = 600, burnin = 100, thin = 5)
 
   # fixed-effect predictions line up with the records: residuals are centred
   X <- compQG:::fixed_design(fit$model)
   pred <- compQG:::fixed_predictions(fit$model, X, 2, 1)
   expect_equal(dim(pred), c(nrow(dat), 2))
   beta <- fit$model$Sol[1, ]
-  expect_equal(pred[, 1], unname(beta["traitz1"] + beta["traitz1:x"] * dat$x))
-  expect_equal(pred[, 2], unname(beta["traitz2"] + beta["traitz2:x"] * dat$x))
+  # x was centred and scaled before fitting
+  sc <- fit$covariate_scaling$x
+  expect_equal(unname(sc), c(mean(dat$x), sd(dat$x)))
+  xs <- (dat$x - sc["centre"]) / sc["scale"]
+  expect_equal(pred[, 1], unname(beta["traitz1"] + beta["traitz1:x"] * xs))
+  expect_equal(pred[, 2], unname(beta["traitz2"] + beta["traitz2:x"] * xs))
 
   # the mean composition used for back-transformation matches the data
   V <- compQG:::draw_covariances(fit$model, 1, fit$dims)
@@ -154,4 +159,121 @@ test_that("iteration counts are read from MCMCglmm's output", {
   expect_equal(compQG:::parse_iterations(c("", "  MCMC iteration = 0",
                                            "  MCMC iteration = 3000")), 3000)
   expect_equal(compQG:::parse_iterations(character(0)), 0)
+})
+
+test_that("coords = TRUE reports coordinate h2 for a chosen basis", {
+  skip_on_cran()
+  set.seed(9)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 60, n_sires = 6)
+  dat <- simulate_comp(ped, comp_params(c(0.5, 0.3, 0.2)))
+  parts <- c("p1", "p2", "p3")
+  # rows deliberately not in the order of `parts`
+  partition <- cbind(c(p3 = 1, p1 = -1, p2 = -1), c(0, 1, -1))
+  B <- comp_sbp_basis(partition)
+  set.seed(2)
+  fit <- fit_comp_animal(dat, parts, ped, basis = B,
+                         nitt = 600, burnin = 100, thin = 5)
+  expect_true(fit$user_basis)
+  expect_equal(rownames(fit$basis), parts)
+  expect_no_warning(s <- summary(fit, n_mc = 100, seed = 1, coords = TRUE))
+  expect_true(all(c("h2_coord[p3 / p1+p2]", "h2_coord[p1 / p2]")
+                  %in% s$parameter))
+  h <- s$estimate[grepl("^h2_coord", s$parameter)]
+  expect_true(all(h > 0 & h < 1))
+  # off by default, and the other rows are unchanged by asking for it
+  s0 <- summary(fit, n_mc = 100, seed = 1)
+  expect_false(any(grepl("^h2_coord", s0$parameter)))
+  expect_equal(s0$estimate, s$estimate[match(s0$parameter, s$parameter)])
+
+  # default basis: a warning
+  fit_d <- fit_comp_animal(dat, parts, ped, nitt = 600, burnin = 100, thin = 5)
+  expect_false(fit_d$user_basis)
+  expect_warning(summary(fit_d, n_mc = 100, coords = TRUE), "pivot basis")
+
+  # with `by`, one set per group
+  dat$sex <- rep(c("F", "M"), length.out = nrow(dat))
+  fit_s <- fit_comp_animal(dat, parts, ped, basis = B, by = "sex",
+                           nitt = 600, burnin = 100, thin = 5)
+  s_s <- summary(fit_s, n_mc = 100, coords = TRUE)
+  expect_true(all(c("F:h2_coord[p1 / p2]", "M:h2_coord[p3 / p1+p2]")
+                  %in% s_s$parameter))
+})
+
+test_that("birth-year-like covariates fit, and bad data gets clear errors", {
+  skip_on_cran()
+  set.seed(12)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  dat <- simulate_comp(ped, comp_params(c(0.05, 0.05, 0.9), var_amount = 0.01))
+  parts <- c("p1", "p2", "p3")
+  dat[parts] <- 100 * dat[parts]
+  dat$birth_year <- 1999 + runif(nrow(dat), 0, 0.2)
+  expect_message(
+    fit <- fit_comp_animal(dat, parts, ped, covariates = "birth_year",
+                           scale_covariates = TRUE,
+                           nitt = 300, burnin = 100, thin = 2),
+    "treated as percentages")
+  expect_s3_class(fit, "comp_animal")
+  expect_named(fit$covariate_scaling, "birth_year")
+  # unscaled by default, with a warning that suggests scaling
+  expect_warning(
+    fit_u <- try(suppressMessages(
+      fit_comp_animal(dat, parts, ped, covariates = "birth_year",
+                      nitt = 300, burnin = 100, thin = 2)), silent = TRUE),
+    "scale_covariates = TRUE")
+  if (!inherits(fit_u, "try-error")) expect_null(fit_u$covariate_scaling)
+
+  # constant and confounded covariates
+  dat$one <- 1
+  expect_error(fit_comp_animal(dat, parts, ped, covariates = "one"),
+               "same value in every record")
+  dat$by2 <- 2 * dat$birth_year
+  expect_error(fit_comp_animal(dat, parts, ped,
+                               covariates = c("birth_year", "by2"),
+                               scale_covariates = TRUE),
+               "confounded")
+
+  # id column with another name
+  names(dat)[names(dat) == "animal"] <- "id"
+  expect_error(fit_comp_animal(dat, parts, ped), 'id = "id"')
+  names(dat)[names(dat) == "id"] <- "animal"
+
+  # incomplete records: error with counts, or dropped on request
+  dat2 <- rbind(dat, dat[1:2, ])
+  dat2$animal[nrow(dat2)] <- "not_in_ped"
+  dat2 <- dat2[-1, ]   # keep one record per individual
+  dat2$p1[2] <- NA
+  expect_error(fit_comp_animal(dat2, parts, ped),
+               "1 with missing values in `parts`; 1 with id not in")
+  expect_message(
+    fit2 <- fit_comp_animal(dat2, parts, ped, drop_incomplete = TRUE,
+                            nitt = 300, burnin = 100, thin = 2),
+    "Dropped 2 of")
+  expect_equal(fit2$n_records, nrow(dat2) - 2)
+
+  # MCMCglmm errors come through without the background-process wrapper
+  e <- tryCatch(stop(structure(class = c("callr_status_error", "callr_error",
+                                         "error", "condition"),
+    list(message = "in callr subprocess",
+         parent = simpleError("Mixed model equations singular")))),
+    error = function(e) e)
+  expect_error(compQG:::mcmcglmm_error(e), "Common causes")
+  expect_error(compQG:::mcmcglmm_error(e, scaled = FALSE),
+               "scale_covariates = TRUE")
+})
+
+test_that("pedigrees are tidied: named columns, 0 codes, founders, order", {
+  ped <- data.frame(Ind = c("c", "d", "e"), Sire = c("b", "b", "d"),
+                    Dam = c("a", "0", "c"))
+  expect_message(p <- compQG:::check_pedigree(ped), "2 parent")
+  expect_equal(names(p), c("animal", "dam", "sire"))
+  expect_equal(p$dam[p$animal == "e"], "c")
+  expect_equal(p$sire[p$animal == "e"], "d")
+  expect_true(is.na(p$dam[p$animal == "d"]))
+  # parents before offspring
+  expect_true(all(match(c(p$dam, p$sire), p$animal) < seq_len(nrow(p)) |
+                  is.na(c(p$dam, p$sire))))
+  # MCMCglmm accepts it
+  expect_silent(MCMCglmm::inverseA(p))
+  loop <- data.frame(animal = c("a", "b"), dam = c("b", "a"), sire = NA)
+  expect_error(compQG:::check_pedigree(loop), "loop")
 })

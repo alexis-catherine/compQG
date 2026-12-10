@@ -26,13 +26,31 @@
 #' @param parts Names of the columns of `data` holding the composition
 #'   (proportions, percentages or counts). Each row is rescaled to sum to 1,
 #'   so totals may differ between individuals; a warning reports the range
-#'   of the row sums when that changes anything. Zeros are an error; see
-#'   [replace_zeros()].
-#' @param pedigree Data frame whose first three columns are id, dam, sire
-#'   (in that order), with parents listed before offspring.
-#' @param id Name of the column of `data` holding individual ids.
+#'   of the row sums when that changes anything. Rows that all sum to 100
+#'   are taken as percentages, with a message instead. List every part,
+#'   including any remainder (such as water in milk), since a missing part
+#'   changes every log-ratio. Zeros are an error; see [replace_zeros()].
+#' @param pedigree Data frame of id, dam and sire. Columns named `dam` and
+#'   `sire` (in any case) are found by name, with the first other column
+#'   as the id; otherwise the first three columns are taken as id, dam,
+#'   sire. Parent codes `0`, `""` and `NA` mean unknown. Parents that are
+#'   not listed as individuals are added as founders, and the pedigree is
+#'   sorted so parents come before offspring.
+#' @param id Name of the column of `data` holding individual ids, which
+#'   must match the pedigree ids.
 #' @param covariates Optional names of columns of `data` to include as
 #'   fixed effects, each with a separate coefficient per ilr coordinate.
+#'   Numeric covariates are used as they are unless `scale_covariates =
+#'   TRUE`.
+#' @param scale_covariates If `TRUE`, each numeric covariate is passed
+#'   through [scale()] (centred, and divided by its standard deviation)
+#'   before fitting; the centres and scales are kept in
+#'   `fit$covariate_scaling`. Use it for covariates with a large mean and a
+#'   small spread, such as birth year, which can otherwise make MCMCglmm's
+#'   equations numerically singular. Only the meaning of the slopes in
+#'   `fit$model$Sol` changes (per standard deviation instead of per unit);
+#'   the summaries are the same either way. With `FALSE` (default), a
+#'   warning suggests it when a covariate looks likely to cause trouble.
 #' @param random Optional names of columns of `data` to include as extra
 #'   random effects, each with its own unstructured covariance matrix.
 #' @param by Optional name of a column of `data` (usually sex) that splits
@@ -47,9 +65,15 @@
 #'   record. This adds a permanent-environment effect for each individual
 #'   (reported as `permanent`), which keeps repeated records from being
 #'   treated as independent.
-#' @param basis ilr basis from [comp_ilr_basis()]. Defaults to the pivot basis
+#' @param basis ilr basis from [comp_ilr_basis()] or [comp_sbp_basis()]. If
+#'   its rows are named after the parts, they are matched to `parts` by
+#'   name; otherwise they are taken in the order of `parts`. Defaults to
+#'   the pivot basis
 #'   in the order of `parts`. The summaries from [comp_posterior()] do not
 #'   depend on this choice.
+#' @param drop_incomplete If `FALSE` (default), stop when some records have
+#'   missing parts, covariates or ids, or ids not in the pedigree, with a
+#'   count of each. If `TRUE`, drop those records and report how many.
 #' @param prior `"px"` (default): parameter-expanded prior on the
 #'   random-effect covariances. `"iw"`: inverse-Wishart with an isotropic
 #'   scale. In simulations (4 replicates, 1,200 animals, 50,000 iterations)
@@ -84,6 +108,8 @@
 fit_comp_animal <- function(data, parts, pedigree, id = "animal",
                             covariates = NULL, random = NULL, by = NULL,
                             repeated = FALSE, basis = NULL,
+                            drop_incomplete = FALSE,
+                            scale_covariates = FALSE,
                             prior = c("px", "iw"),
                             nitt = 13000, burnin = 3000, thin = 10,
                             progress = interactive(), verbose = FALSE, ...) {
@@ -105,18 +131,48 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
     stop("`by` must be a single column name.", call. = FALSE)
   }
   extra <- unique(c(covariates, random, by))
-  missing_cols <- setdiff(c(parts, id, extra), names(data))
+  if (length(id) != 1 || !is.character(id)) {
+    stop("`id` must be a single column name.", call. = FALSE)
+  }
+  if (!id %in% names(data)) {
+    guess <- names(data)[tolower(names(data)) %in%
+                           c("id", "animal", "ind", "individual", "cow",
+                             "animal_id", "animalid")]
+    stop("`data` has no column `", id, "` holding individual ids. ",
+         if (length(guess)) paste0("Did you mean `id = \"", guess[1], "\"`? ")
+         else "Name the id column with `id = `. ",
+         "The ids must match the first column of `pedigree`.", call. = FALSE)
+  }
+  missing_cols <- setdiff(c(parts, extra), names(data))
   if (length(missing_cols) > 0) {
     stop("Columns not found in `data`: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
   }
   ped <- check_pedigree(pedigree)
-  if (!all(data[[id]] %in% ped$animal)) {
-    stop("Some ids in `data` are not in `pedigree`.", call. = FALSE)
-  }
-  if (anyNA(data[extra])) {
-    stop("Covariates and random-effect columns must not have missing values.",
-         call. = FALSE)
+  data[[id]] <- as_id(data[[id]])
+
+  # Records that cannot be used: missing values, or ids not in the pedigree.
+  # Report them, and drop them if asked to.
+  problems <- list(
+    "missing values in `parts`" = !stats::complete.cases(data[parts]),
+    "missing covariate, random-effect or `by` values" =
+      if (length(extra)) !stats::complete.cases(data[extra]) else
+        rep(FALSE, nrow(data)),
+    "missing id" = is.na(data[[id]]),
+    "id not in `pedigree`" = !is.na(data[[id]]) & !data[[id]] %in% ped$animal)
+  bad <- Reduce(`|`, problems)
+  if (any(bad)) {
+    counts <- vapply(problems, sum, numeric(1))
+    counts <- counts[counts > 0]
+    detail <- paste0(counts, " with ", names(counts), collapse = "; ")
+    if (!drop_incomplete) {
+      stop(sum(bad), " of ", nrow(data), " records cannot be used: ", detail,
+           ".\nSet `drop_incomplete = TRUE` to drop them.", call. = FALSE)
+    }
+    message("Dropped ", sum(bad), " of ", nrow(data), " records: ", detail,
+            ".")
+    data <- data[!bad, , drop = FALSE]
+    if (nrow(data) == 0) stop("No records left.", call. = FALSE)
   }
   has_repeats <- anyDuplicated(data[[id]]) > 0
   if (has_repeats && !repeated) {
@@ -130,9 +186,14 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
 
   Y <- check_composition(data[parts], arg = "data[parts]")
   D <- ncol(Y)
+  user_basis <- !is.null(basis)
   if (is.null(basis)) basis <- comp_ilr_basis(D, parts = parts)
   check_basis(basis, D)
+  # A named basis is matched to the parts by name, so its row order does
+  # not have to follow `parts`.
+  basis <- match_basis(basis, parts)
   rownames(basis) <- parts
+  attr(basis, "contrasts") <- contrast_labels(basis)
   Z <- comp_ilr(Y, basis)
   k <- D - 1
   resp <- paste0("z", seq_len(k))
@@ -156,6 +217,18 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   model_data <- data.frame(animal = data[[id]], unclass(Z)[, , drop = FALSE],
                            data[extra], stringsAsFactors = FALSE)
   names(model_data)[1 + seq_len(k)] <- resp
+  check_covariates(model_data, covariates, by, scale_covariates)
+  covariate_scaling <- NULL
+  if (scale_covariates) {
+    covariate_scaling <- list()
+    for (v in covariates[vapply(model_data[covariates], is.numeric,
+                                logical(1))]) {
+      x <- scale(model_data[[v]])
+      covariate_scaling[[v]] <- c(centre = attr(x, "scaled:center"),
+                                  scale = attr(x, "scaled:scale"))
+      model_data[[v]] <- as.numeric(x)
+    }
+  }
   # A second copy of the id, not linked to the pedigree, carries the
   # permanent-environment effect.
   if (repeated) model_data$permanent <- model_data$animal
@@ -224,7 +297,8 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # set.seed() before this call makes the fit reproducible whether or not
   # the chain runs in a background process for the progress bar.
   seed <- sample.int(.Machine$integer.max, 1)
-  model <- run_mcmcglmm(mcmc_args, seed, progress = progress,
+  model <- run_mcmcglmm(mcmc_args, seed, scaled = scale_covariates,
+                        progress = progress,
                         verbose = verbose)
 
   if (ncol(model$VCV) != sum(dims^2)) {
@@ -233,8 +307,10 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   }
   if (!is.null(by)) check_by_order(model, resp, by, levels_by)
 
-  out <- list(model = model, basis = basis, parts = parts,
-              covariates = covariates, components = components, dims = dims,
+  out <- list(model = model, basis = basis, user_basis = user_basis,
+              parts = parts,
+              covariates = covariates, covariate_scaling = covariate_scaling,
+              components = components, dims = dims,
               by = by, levels = levels_by,
               groups = if (is.null(by)) NULL else model_data[[by]],
               n_records = nrow(model_data),
@@ -307,7 +383,9 @@ fixed_predictions <- function(model, X, k, s) {
 # Run MCMCglmm with `args` under `seed` (internal). With `progress`, the
 # chain runs in a background R process and a cli progress bar follows the
 # iteration counter that MCMCglmm prints every 1,000 iterations.
-run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE) {
+run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE,
+                         scaled = TRUE) {
+  on_error <- function(e) mcmcglmm_error(e, scaled)
   if (progress && !(requireNamespace("callr", quietly = TRUE) &&
                     requireNamespace("cli", quietly = TRUE))) {
     message("Install the 'callr' and 'cli' packages for a progress bar. ",
@@ -316,8 +394,10 @@ run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE) {
     verbose <- TRUE
   }
   if (!progress) {
-    return(withr::with_seed(seed, do.call(MCMCglmm::MCMCglmm,
-                                          c(args, verbose = verbose))))
+    return(tryCatch(
+      withr::with_seed(seed, do.call(MCMCglmm::MCMCglmm,
+                                     c(args, verbose = verbose))),
+      error = on_error))
   }
 
   proc <- callr::r_bg(
@@ -344,7 +424,8 @@ run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE) {
     cli::cli_progress_update(id = bar, set = min(done, args$nitt - 1))
   }
   cli::cli_progress_done(id = bar)
-  proc$get_result()   # re-raises any error from the background process
+  # get_result() re-raises any error from the background process.
+  tryCatch(proc$get_result(), error = on_error)
 }
 
 # Largest "MCMC iteration = N" count in MCMCglmm's printed output (internal).
@@ -352,4 +433,71 @@ parse_iterations <- function(lines) {
   hits <- regmatches(lines, regexpr("MCMC iteration = [0-9]+", lines))
   if (length(hits) == 0) return(0)
   max(as.numeric(sub("MCMC iteration = ", "", hits)))
+}
+
+# Fixed-effect checks (internal). Stops on covariates that are constant or
+# confounded with other fixed effects. Without scaling, warns about numeric
+# covariates whose mean is large compared with their spread, such as birth
+# year: the column is then almost a multiple of the intercept, which can
+# make MCMCglmm's mixed model equations numerically singular.
+check_covariates <- function(model_data, covariates, by = NULL,
+                             scaled = FALSE) {
+  for (v in covariates) {
+    x <- model_data[[v]]
+    if (length(unique(x)) < 2) {
+      stop("Covariate `", v, "` has the same value in every record, so its ",
+           "effect cannot be separated from the mean. Remove it.",
+           call. = FALSE)
+    }
+  }
+  if (length(c(covariates, by)) > 0) {
+    d <- model_data[c(covariates, by)]
+    if (!scaled) {
+      num <- covariates[vapply(d[covariates], is.numeric, logical(1))]
+      ratio <- vapply(num, function(v) abs(mean(d[[v]])) / stats::sd(d[[v]]),
+                      numeric(1))
+      risky <- num[ratio > 100]
+      if (length(risky)) {
+        warning("Covariate(s) ", paste0("`", risky, "`", collapse = ", "),
+                " have a large mean compared with their spread, which can ",
+                "make the model numerically singular. If the fit fails, use ",
+                "`scale_covariates = TRUE`.", call. = FALSE)
+      }
+    }
+    for (v in covariates) if (is.numeric(d[[v]])) d[[v]] <- as.numeric(scale(d[[v]]))
+    X <- stats::model.matrix(stats::reformulate(c(by, covariates)), d)
+    q <- qr(X)
+    if (q$rank < ncol(X)) {
+      aliased <- colnames(X)[q$pivot[seq(q$rank + 1, ncol(X))]]
+      stop("The fixed effects are confounded: ",
+           paste(aliased, collapse = ", "), " can be written as a ",
+           "combination of the other covariates", if (!is.null(by)) " and `by`",
+           ", so their effects cannot be told apart. Remove or merge some ",
+           "covariates (for example, a factor level with no records, or two ",
+           "columns that carry the same information).", call. = FALSE)
+    }
+  }
+  invisible(TRUE)
+}
+
+# Rethrow an MCMCglmm error with advice (internal). Errors from the
+# background process are unwrapped so the user sees MCMCglmm's own message.
+mcmcglmm_error <- function(e, scaled = TRUE) {
+  while (inherits(e, "callr_error") && !is.null(e$parent)) e <- e$parent
+  msg <- conditionMessage(e)
+  if (grepl("singular", msg, ignore.case = TRUE)) {
+    stop("MCMCglmm could not fit the model: ", msg, "\n",
+         "Common causes, in order:\n",
+         if (!scaled) paste0(
+           "* A numeric covariate with a large mean and a small spread, ",
+           "such as birth year. Try `scale_covariates = TRUE`.\n"),
+         "* A fixed effect with too little information: a factor level or ",
+         "`by` group with very few records, or a covariate that nearly ",
+         "duplicates another.\n",
+         "* Very little variation in the composition: check that the parts ",
+         "are the ones you meant.\n",
+         "* A random effect with very few levels; drop it or use it as a ",
+         "covariate instead.", call. = FALSE)
+  }
+  stop("MCMCglmm stopped with an error: ", msg, call. = FALSE)
 }

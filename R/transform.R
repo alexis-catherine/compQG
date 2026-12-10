@@ -45,7 +45,74 @@ comp_ilr_basis <- function(D, rotation = NULL, parts = NULL) {
   }
   rownames(Psi) <- parts
   colnames(Psi) <- paste0("z", seq_len(D - 1))
+  attr(Psi, "contrasts") <- contrast_labels(Psi)
   Psi
+}
+
+#' Balance basis from a sequential binary partition
+#'
+#' Builds an ilr basis whose coordinates are "balances": each one contrasts
+#' one group of parts with another, such as myeloid against lymphoid cells,
+#' then neutrophils against monocytes within the myeloid group. Use it when
+#' each coordinate should answer a question you care about. Then the
+#' heritability of each coordinate, from `summary(fit, coords = TRUE)`, is
+#' the heritability of that particular split.
+#'
+#' The partition is a matrix with one row per part and one column per split.
+#' In each column, `1` marks the parts in the first group, `-1` those in the
+#' second, and `0` the parts not involved in that split. The splits must be
+#' nested: each split divides one group made by an earlier split, until
+#' every part stands alone. With `D` parts there are `D - 1` splits.
+#'
+#' Balance `j` is
+#' `sqrt(r s / (r + s)) * log(g(first group) / g(second group))`, where `g()`
+#' is the geometric mean and `r` and `s` are the group sizes.
+#'
+#' @param partition Matrix of `1`, `-1` and `0`, with one row per part
+#'   (rows named after the parts) and `D - 1` columns.
+#' @return A `D x (D-1)` basis, like [comp_ilr_basis()], with the contrast
+#'   each coordinate represents in `attr(basis, "contrasts")`.
+#' @export
+#' @examples
+#' partition <- cbind(
+#'   myeloid_vs_lymphoid = c(neut = 1, mono = 1, eos = 1, lymph = -1),
+#'   neut_vs_mono_eos    = c(1, -1, -1, 0),
+#'   mono_vs_eos         = c(0, 1, -1, 0))
+#' rownames(partition) <- c("neut", "mono", "eos", "lymph")
+#' basis <- comp_sbp_basis(partition)
+#' attr(basis, "contrasts")
+comp_sbp_basis <- function(partition) {
+  partition <- as.matrix(partition)
+  D <- nrow(partition)
+  if (D < 2 || ncol(partition) != D - 1 ||
+      !all(partition %in% c(-1, 0, 1))) {
+    stop("`partition` must have one row per part, one column fewer than ",
+         "rows, and contain only 1, -1 and 0.", call. = FALSE)
+  }
+  if (is.null(rownames(partition))) {
+    stop("Name the rows of `partition` after the parts.", call. = FALSE)
+  }
+  basis <- matrix(0, D, D - 1, dimnames = list(rownames(partition), NULL))
+  for (j in seq_len(D - 1)) {
+    pos <- partition[, j] == 1
+    neg <- partition[, j] == -1
+    r <- sum(pos); s <- sum(neg)
+    if (r == 0 || s == 0) {
+      stop("Split ", j, " needs at least one part on each side.", call. = FALSE)
+    }
+    basis[pos, j] <- sqrt(s / (r * (r + s)))
+    basis[neg, j] <- -sqrt(r / (s * (r + s)))
+  }
+  colnames(basis) <- paste0("z", seq_len(D - 1))
+  ok <- isTRUE(all.equal(crossprod(basis), diag(D - 1),
+                         check.attributes = FALSE))
+  if (!ok) {
+    stop("The splits in `partition` are not nested, so the balances are ",
+         "not orthogonal. Each split must divide one group from an earlier ",
+         "split.", call. = FALSE)
+  }
+  attr(basis, "contrasts") <- contrast_labels(basis)
+  basis
 }
 
 #' Isometric log-ratio transform and its inverse
@@ -71,6 +138,7 @@ comp_ilr <- function(Y, basis = NULL) {
   Y <- check_composition(Y)
   if (is.null(basis)) basis <- comp_ilr_basis(ncol(Y), parts = colnames(Y))
   check_basis(basis, ncol(Y))
+  basis <- match_basis(basis, colnames(Y))
   Z <- clr(Y) %*% basis
   colnames(Z) <- colnames(basis)
   attr(Z, "basis") <- basis
@@ -127,6 +195,17 @@ replace_zeros <- function(Y, delta = 1e-3,
                           method = c("multiplicative", "squeeze")) {
   method <- match.arg(method)
   Y <- check_composition(Y, allow_zeros = TRUE)
+  is_zero <- Y == 0
+  
+  counts <- colSums(is_zero)
+  
+  if (any(is_zero)) {
+    message("Replacing ", sum(is_zero), " zeros in ",
+            sum(rowSums(is_zero) > 0), " rows (",
+            paste(names(counts)[counts > 0], counts[counts > 0],
+                  sep = ": ", collapse = ", "), ").")
+  }
+    
   if (method == "squeeze") {
     N <- nrow(Y)
     if (N < 2) {
@@ -137,7 +216,7 @@ replace_zeros <- function(Y, delta = 1e-3,
     # with weight 1/N on the equal composition. Rows still sum to 1.
     return(Y * (N - 1) / N + 1 / (ncol(Y) * N))
   }
-  is_zero <- Y == 0
+
   n_zero <- rowSums(is_zero)
   if (any(delta * n_zero >= 1)) {
     stop("`delta` is too large: delta times the number of zeros in a row ",
@@ -175,3 +254,35 @@ variation_matrix <- function(V, basis) {
 
 # All pairs i < j, as a two-column matrix.
 pair_index <- function(D) t(utils::combn(D, 2))
+
+# Describe each basis column as "first group / second group" when it is a
+# balance (equal weights within each side); otherwise use its column name
+# (internal).
+contrast_labels <- function(basis) {
+  parts <- rownames(basis)
+  if (is.null(parts)) parts <- paste0("p", seq_len(nrow(basis)))
+  vapply(seq_len(ncol(basis)), function(j) {
+    b <- basis[, j]
+    pos <- b > 1e-12
+    neg <- b < -1e-12
+    is_balance <- diff(range(b[pos])) < 1e-9 && diff(range(b[neg])) < 1e-9
+    if (!is_balance) return(paste0("z", j))
+    paste0(paste(parts[pos], collapse = "+"), " / ",
+           paste(parts[neg], collapse = "+"))
+  }, character(1))
+}
+
+# If the rows of the basis are named after the parts, put them in the
+# order of `parts`, keeping the contrast labels (internal). Otherwise the
+# rows are taken to be in that order already.
+match_basis <- function(basis, parts) {
+  if (is.null(rownames(basis)) || is.null(parts) ||
+      !setequal(rownames(basis), parts) ||
+      identical(rownames(basis), parts)) {
+    return(basis)
+  }
+  lab <- attr(basis, "contrasts")
+  basis <- basis[parts, , drop = FALSE]
+  attr(basis, "contrasts") <- if (is.null(lab)) contrast_labels(basis) else lab
+  basis
+}

@@ -83,6 +83,24 @@ that conclusions hold across methods and values of `delta`.
 `fit_comp_animal()` takes the data, the names of the part columns and the
 pedigree. It builds the multivariate MCMCglmm model for you.
 
+With real data, a few things are handled for you or reported clearly:
+
+* **Ids.** If the id column is not called `animal`, name it with
+  `id = "cow_id"`. The pedigree may list id, sire, dam in any order as long
+  as the parent columns are called `dam` and `sire`. Unknown parents can be
+  `0` or `NA`, parents missing from the pedigree are added as founders, and
+  the pedigree is sorted so that parents come first.
+* **Incomplete records.** Records with missing parts, covariates or ids,
+  or with ids not in the pedigree, stop the fit with a count of each. Add
+  `drop_incomplete = TRUE` to drop them.
+* **Percentages.** Parts that sum to 100 in every row are taken as
+  percentages. List every part, including any remainder such as water in
+  milk; leaving one out changes every log-ratio.
+* **Covariates** such as birth year, with a large mean and a small
+  spread, can make MCMCglmm's equations singular. A warning flags them;
+  `scale_covariates = TRUE` runs each numeric covariate through `scale()`
+  first. Summaries do not change, only the units of the raw slopes.
+
 The chain below is deliberately short so this vignette builds quickly. For
 results you report, use far longer chains, for example
 `nitt = 203000, burnin = 3000, thin = 200`, and check that every effective
@@ -118,6 +136,7 @@ How to read the rows:
 | `gmax_share`, `gmax[part]` | Share of genetic variance along the leading genetic direction, and its loadings |
 | `h2_prop[part]` | Heritability of the proportion of that part |
 | `rG_prop[a/b]` | Genetic correlation between the proportions of two parts |
+| `h2_coord[a+b / c]` | Only with `coords = TRUE`: heritability of one ilr coordinate (section 8) |
 
 Proportion-scale summaries use Monte Carlo draws. The seed is printed so
 the numbers can be reproduced exactly; pass `seed` as above to fix it.
@@ -241,4 +260,34 @@ round(Psi, 3)
 ```
 
 Heritabilities of the individual ilr coordinates (`z1`, `z2`, ...) do depend
-on the basis, which is why `compQG` does not report them.
+on the basis, so `compQG` leaves them out by default. They are worth
+reporting when you choose the basis on purpose, so that each coordinate is
+a contrast you care about. A sequential binary partition does this. Each
+column splits a group of parts in two (`1` against `-1`, with `0` for parts
+not involved), and each split divides a group made by an earlier one:
+
+```{r sbp}
+partition <- cbind(
+  granulocyte_vs_rest = c(neut = 1, lymph = -1, mono = -1, eos = 1),
+  neut_vs_eos         = c(1, 0, 0, -1),
+  lymph_vs_mono       = c(0, 1, -1, 0))
+rownames(partition) <- parts
+Psi_sbp <- comp_sbp_basis(partition)
+attr(Psi_sbp, "contrasts")
+```
+
+Fit with that basis and ask for the coordinates with `coords = TRUE`. The
+extra rows, `h2_coord[...]`, are labelled by the contrast each balance
+represents; every other row is unchanged.
+
+```{r coords}
+fit_sbp <- fit_comp_animal(dat, parts, ped, basis = Psi_sbp,
+                           nitt = 3000, burnin = 1000, thin = 2)
+s_sbp <- summary(fit_sbp, n_mc = 300, seed = 1, coords = TRUE)
+s_sbp[grepl("^h2_coord", s_sbp$parameter), ]
+```
+
+With the default pivot basis, `coords = TRUE` gives a warning. There
+coordinate j contrasts part j with all the parts after it, so only the
+first coordinate (`neut / lymph+mono+eos`) does not depend on the order of
+`parts`; its heritability is that of the centred log-ratio of `neut`.

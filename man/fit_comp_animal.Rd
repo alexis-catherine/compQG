@@ -14,6 +14,8 @@ fit_comp_animal(
   by = NULL,
   repeated = FALSE,
   basis = NULL,
+  drop_incomplete = FALSE,
+  scale_covariates = FALSE,
   prior = c("px", "iw"),
   nitt = 13000,
   burnin = 3000,
@@ -29,16 +31,24 @@ fit_comp_animal(
 \item{parts}{Names of the columns of \code{data} holding the composition
 (proportions, percentages or counts). Each row is rescaled to sum to 1,
 so totals may differ between individuals; a warning reports the range
-of the row sums when that changes anything. Zeros are an error; see
-\code{\link[=replace_zeros]{replace_zeros()}}.}
+of the row sums when that changes anything. Rows that all sum to 100
+are taken as percentages, with a message instead. List every part,
+including any remainder (such as water in milk), since a missing part
+changes every log-ratio. Zeros are an error; see \code{\link[=replace_zeros]{replace_zeros()}}.}
 
-\item{pedigree}{Data frame whose first three columns are id, dam, sire
-(in that order), with parents listed before offspring.}
+\item{pedigree}{Data frame of id, dam and sire. Columns named \code{dam} and
+\code{sire} (in any case) are found by name, with the first other column
+as the id; otherwise the first three columns are taken as id, dam,
+sire. Parent codes \code{0}, \code{""} and \code{NA} mean unknown. Parents that are
+not listed as individuals are added as founders, and the pedigree is
+sorted so parents come before offspring.}
 
-\item{id}{Name of the column of \code{data} holding individual ids.}
+\item{id}{Name of the column of \code{data} holding individual ids, which
+must match the pedigree ids.}
 
 \item{covariates}{Optional names of columns of \code{data} to include as
-fixed effects, each with a separate coefficient per ilr coordinate.}
+fixed effects, each with a separate coefficient per ilr coordinate.
+Numeric covariates are used as they are unless \code{scale_covariates = TRUE}.}
 
 \item{random}{Optional names of columns of \code{data} to include as extra
 random effects, each with its own unstructured covariance matrix.}
@@ -57,9 +67,26 @@ record. This adds a permanent-environment effect for each individual
 (reported as \code{permanent}), which keeps repeated records from being
 treated as independent.}
 
-\item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}}. Defaults to the pivot basis
+\item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} or \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}. If
+its rows are named after the parts, they are matched to \code{parts} by
+name; otherwise they are taken in the order of \code{parts}. Defaults to
+the pivot basis
 in the order of \code{parts}. The summaries from \code{\link[=comp_posterior]{comp_posterior()}} do not
 depend on this choice.}
+
+\item{drop_incomplete}{If \code{FALSE} (default), stop when some records have
+missing parts, covariates or ids, or ids not in the pedigree, with a
+count of each. If \code{TRUE}, drop those records and report how many.}
+
+\item{scale_covariates}{If \code{TRUE}, each numeric covariate is passed
+through \code{\link[=scale]{scale()}} (centred, and divided by its standard deviation)
+before fitting; the centres and scales are kept in
+\code{fit$covariate_scaling}. Use it for covariates with a large mean and a
+small spread, such as birth year, which can otherwise make MCMCglmm's
+equations numerically singular. Only the meaning of the slopes in
+\code{fit$model$Sol} changes (per standard deviation instead of per unit);
+the summaries are the same either way. With \code{FALSE} (default), a
+warning suggests it when a covariate looks likely to cause trouble.}
 
 \item{prior}{\code{"px"} (default): parameter-expanded prior on the
 random-effect covariances. \code{"iw"}: inverse-Wishart with an isotropic
