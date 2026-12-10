@@ -41,5 +41,10 @@ Useful links:
 \author{
 \strong{Maintainer}: Alexis Garretson \email{you@example.org}
 
+Authors:
+\itemize{
+  \item Alexis Garretson \email{you@example.org}
+}
+
 }
 \keyword{internal}

@@ -13,11 +13,13 @@ export(replace_zeros)
 export(simulate_comp)
 export(simulate_pedigree)
 export(to_proportion_scale)
-importFrom(stats,as.formula)
-importFrom(stats,cov)
-importFrom(stats,cov2cor)
-importFrom(stats,median)
-importFrom(stats,rmultinom)
-importFrom(stats,rnorm)
-importFrom(stats,var)
+importFrom(stats,
+  as.formula,
+  cov,
+  cov2cor,
+  median,
+  rmultinom,
+  rnorm,
+  var
+)
 importFrom(utils,combn)
