@@ -30,11 +30,15 @@ functions are:
 | `replace_zeros()` | Replaces zeros, which have no log-ratio (section 2) |
 | `fit_comp_animal()` | Fits the model, optionally with covariates, extra random effects, repeated records, groups such as sex, and outside traits (sections 3, 5 to 8) |
 | `comp_diagnostics()` | Convergence checks in one call (section 3) |
+| `comp_gelman()` | Runs more chains and checks that they agree (Gelman-Rubin); pools them (section 3) |
+| `comp_prior_sensitivity()` | Refits with the other prior and flags summaries that move (section 3) |
 | `compQG()` | Heritabilities and genetic correlations of the parts, log-ratios and outside traits (section 4) |
 | `summary()` | MCMCglmm's own summary of the model on the ilr scale (section 4) |
+| `plot()`, `tidy()` | Forest plots, g_max loadings, variance-share bars and age curves; a tidy data frame (sections 4, 6) |
 | `comp_posterior()` | The full posterior of every summary, for your own plots |
 | `to_proportion_scale()` | Back-transforms any set of ilr-scale parameters to proportions |
 | `comp_sbp_basis()` | A basis of balances you choose (section 9) |
+| `simulate_pedigree()`, `simulate_comp()`, `simulate_trait()` | Simulated data with known truths, including maternal genetic effects and outside traits (sections 6, 8) |
 
 ```{r setup}
 library(compQG)
@@ -137,6 +141,32 @@ d$verdict
 
 With a chain this short, the checks fail, as they should.
 
+One chain can look stable and still be stuck. `comp_gelman()` runs more
+chains of the same model from different starting seeds, in parallel where
+your computer allows, and computes the Gelman-Rubin statistic (R-hat) for
+every model parameter and every summary. Values near 1 mean the chains
+agree. The chains are also pooled into one fit for `compQG()`:
+
+```{r gelman, eval = FALSE}
+g <- comp_gelman(fit, chains = 4)
+g                          # verdict, and any parameter above 1.1
+compQG(g$pooled)           # results from all chains together
+```
+
+Results should not depend much on the prior. `comp_prior_sensitivity()`
+refits with the other prior (`"iw"` if you used `"px"`) and lists every
+summary side by side, flagging those whose estimate moves by more than a
+quarter of its credible interval:
+
+```{r sensitivity, eval = FALSE}
+ps <- comp_prior_sensitivity(fit)
+ps                         # flagged summaries first
+ps$table                   # everything
+```
+
+Both refit the model, so each takes as long as the original fit (per
+chain).
+
 The default prior is parameter-expanded (`prior = "px"`). In simulations the
 alternative inverse-Wishart prior (`prior = "iw"`) pulled weak
 heritabilities up and genetic correlations toward zero.
@@ -183,6 +213,7 @@ How to read the rows:
 | `prop_<effect>_logratio[a/b]` | With extra random effects: share of each log-ratio's variance due to that effect (section 6) |
 | `F:...`, `rG_F_M[a/b]` | With `by`: summaries per group, and genetic correlations between groups (section 7) |
 | `h2_trait[x]`, `R2_genetic[x]`, `rG_prop_trait[x ~ part]`, `rG_logratio_trait[x ~ a/b]` | With `traits`: results for outside traits (section 8) |
+| `h2_obs_trait[x]`, `mean_obs_trait[x]` | With `observed = TRUE`: counts and binary traits on the observed scale (section 8) |
 
 Proportion-scale summaries use Monte Carlo draws. The seed is printed so
 the numbers can be reproduced exactly; pass `seed` as above to fix it.
@@ -257,6 +288,27 @@ intervals, so its medians can differ a little. With covariates, extra
 random effects or `by`, the layout of `VCV` and `Sol` changes, and
 `compQG()` handles that for you.
 
+### Plots and tidy output
+
+`plot()` draws the summaries as forest plots, one panel per kind of
+summary, and `type = "gmax"` draws the loadings of the main genetic axis.
+Colours are from the Okabe-Ito palette, which stays readable with colour
+blindness. Pick panels with `sections`, using the names of the printed
+sections (`"logratio"`, `"h2_prop"`, `"rG_prop"`, `"cross"`, `"trait_lr"`
+and so on):
+
+```{r plots, fig.width = 6, fig.height = 6}
+plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
+```
+
+```{r plot-gmax, fig.width = 5, fig.height = 3.5}
+plot(s, type = "gmax")
+```
+
+For your own tables and ggplot2 figures, `generics::tidy(fit)` (or
+`broom::tidy(fit)`) returns one row per summary with `term`, `estimate`,
+`conf.low`, `conf.high`, `ess`, `section` and, in a `by` model, `group`.
+
 ## 5. Covariates and fixed-effect variance
 
 Covariates get a separate effect on each ilr coordinate:
@@ -301,6 +353,78 @@ fit_comp_animal(dat, parts, ped, random = "batch")
 fit_comp_animal(dat_repeated, parts, ped, repeated = TRUE)
 ```
 
+With several nuisance effects, `random_structure = "idv"` gives each one a
+single variance shared by all coordinates instead of a full matrix, which
+saves parameters and mixes better. Since every ilr basis is a rotation of
+the others, one shared variance means the same thing in any basis. Keep
+the default (`"us"`) for effects whose share of each log-ratio you want to
+read.
+
+`prune = TRUE` drops pedigree members who are not ancestors of a recorded
+individual. They carry no information, and leaving them out speeds up
+each iteration.
+
+### Variance shares
+
+`plot(s, type = "partition")` stacks, for each log-ratio, the share of its
+variance due to additive genetic effects, each extra random effect and
+the residual. With `by` or `age`, each log-ratio gets a panel with one bar
+per group or age.
+
+### Genetic variance that changes with age
+
+With repeated records across ages (milk composition across lactation,
+blood cell counts across life), `age = "age"` fits a random regression
+animal model: each individual's genetic value for each ilr coordinate
+follows a Legendre polynomial in age, of degree `age_order` (1 for
+straight lines, 2 for curves), and with `repeated = TRUE` so does its
+permanent-environment value. `age_breaks` gives each class of ages its own
+residual matrix; residual variance that really changes with age, but is
+forced to be equal, inflates the genetic variance where the residual is
+largest.
+
+```{r age, eval = FALSE}
+fit_age <- fit_comp_animal(dat_long, parts, ped, age = "age",
+                           repeated = TRUE, age_order = 1,
+                           age_breaks = c(1, 3, 5))
+s_age <- compQG(fit_age, ages = 0:7)
+plot(s_age, type = "age")         # V_A and h2 of each log-ratio by age
+plot(s_age, type = "partition")   # variance shares, one bar per age
+```
+
+Every summary is then reported at each age in `ages`, prefixed as in
+`age=3:h2_logratio[a/b]`, with `VA_logratio[a/b]`, the genetic variance of
+each log-ratio, and `rG_age=0_age=7[a/b]`, the genetic correlation of a
+log-ratio between two ages. A correlation well below 1 means different
+genes act at different ages. The genetic matrix has `(D - 1) *
+(age_order + 1)` rows, so parameters multiply quickly: keep `age_order`
+low, and be wary of ages near the ends of the range, where few records
+pin the curves down. Random regression cannot yet be combined with `by`
+or `traits`.
+
+### Maternal genetic effects
+
+`maternal = TRUE` adds the genetic value of each record's dam for
+maternal performance, linked through the pedigree like the direct genetic
+effect. `compQG()` then reports `prop_maternal_logratio[a/b]`, the share
+of each log-ratio's variance due to maternal genetic effects, and counts
+it in the phenotypic variance. `simulate_comp(VM = ...)` simulates such
+data:
+
+```{r maternal, eval = FALSE}
+tp <- comp_params(c(neut = 0.5, lymph = 0.3, mono = 0.15, eos = 0.05))
+dat_m <- simulate_comp(ped, tp, VM = 0.5 * tp$VA)
+fit_m <- fit_comp_animal(dat_m, parts, ped, maternal = TRUE)
+```
+
+Leaving a real maternal effect out of the model pushes it into the direct
+heritability: in one simulation with maternal variance 60% of the direct
+genetic variance, h2 of a log-ratio was 0.55 without the maternal term and
+0.43 with it, against a truth of 0.36. The covariance between direct and
+maternal effects is set to zero, because MCMCglmm cannot estimate it for
+several traits at once. To separate maternal genetic from maternal
+environmental effects, also add a column of dam ids to `random`.
+
 ## 7. Separate genetics for each sex
 
 With `by = "sex"`, each sex gets its own genetic matrix, residual matrix
@@ -322,20 +446,34 @@ which is the truth in these simulated data.
 These models need a lot of data: in simulations with 600 animals per sex,
 cross-sex correlations were pulled toward zero.
 
+With `by_genetic = "shared"`, the genetic matrix of each sex is a shared
+matrix plus a sex-specific one, and the cross-sex genetic covariance is
+the shared matrix. This assumes the cross-sex genetic correlations are
+positive, which suits most traits, and has fewer free parameters per
+matrix to estimate.
+
+In simulations with 600 animals per sex and a true cross-sex correlation
+of 0.66, `"full"` estimated 0.43 and `"shared"` 0.52. Keep the default,
+and try `"shared"` when the cross-sex correlation is your main question
+and you expect it to be positive.
+
+```{r by-shared, eval = FALSE}
+fit_comp_animal(dat, parts, ped, by = "sex", by_genetic = "shared")
+```
+
 ## 8. An outside trait: does the composition share genetics with it?
 
 To ask whether a trait such as body mass index shares genetic variation
 with the composition, fit both together with `traits`. The genetic and
 residual matrices then cover the ilr coordinates and the trait jointly.
-Here we simulate a trait whose genetic value partly tracks the genetic
-value of log(neut / lymph):
+Here `simulate_trait()` adds a trait with heritability 0.4, half of
+whose genetic variance comes from the genetic value of log(neut / lymph);
+the true values of every summary are attached:
 
 ```{r trait-sim}
-bv <- attr(dat, "breeding_values")[dat$animal, ]      # ilr-scale genetic values
-Psi <- attr(dat, "params")$basis
-g_lr <- drop(bv %*% (t(Psi) %*% c(1, -1, 0, 0)))       # genetic log(neut/lymph)
-own <- MCMCglmm::rbv(ped[1:3], 0.3)[match(dat$animal, ped$animal)]
-dat$bmi <- 25 + g_lr + own + rnorm(nrow(dat))
+dat <- simulate_trait(dat, ped, name = "bmi", h2 = 0.4, R2_genetic = 0.5,
+                      logratio = "neut/lymph", mean = 25, var = 4)
+round(attr(dat, "trait_truth")[1:4], 2)
 ```
 
 ```{r trait-fit}
@@ -368,9 +506,14 @@ Counts and binary or ordered traits are supported with `trait_family`,
 for example `traits = c("bmi", "n_infections", "diabetic")` with
 `trait_family = c("gaussian", "poisson", "threshold")`. Their
 heritabilities and correlations are on the latent scale (log scale for
-counts, liability scale for threshold traits); the QGglmm package converts
-them to the observed scale. These traits mix more slowly, so run longer
-chains.
+counts, liability scale for threshold traits). With the QGglmm package
+installed, `compQG(fit, observed = TRUE)` adds `h2_obs_trait[x]`, the
+heritability on the scale the trait was measured on (counts, or 0/1),
+and `mean_obs_trait[x]`, the expected count or the prevalence. Genetic
+correlations are the same on both scales, because each trait's genetic
+covariances are all multiplied by one factor. Ordered traits with more
+than two categories are skipped. These traits mix more slowly, so run
+longer chains.
 
 ## 9. Choosing the ilr basis
 
@@ -426,10 +569,10 @@ first coordinate (`neut / lymph+mono+eos`) does not depend on the order of
    thin = 200`. Use `scale_covariates = TRUE` for covariates such as
    birth year, and `drop_incomplete = TRUE` once you have looked at what
    would be dropped.
-3. Run `comp_diagnostics(fit, file = "out/fit1")` and do not read any
-   results until every check says `ok`.
+3. Run `comp_diagnostics(fit, file = "out/fit1")` and `comp_gelman(fit)`,
+   and do not read any results until every check says `ok`.
 4. Report `compQG(fit)`, choosing the scale that matches the question:
    log-ratios for genetic covariation free of the unit sum, proportions
    for the traits as measured.
-5. If the results matter, refit with `prior = "iw"` as a sensitivity
-   check; estimates that move a lot are driven by the prior.
+5. Run `comp_prior_sensitivity(fit)`. Summaries it flags are driven
+   noticeably by the prior: report them with that caveat.

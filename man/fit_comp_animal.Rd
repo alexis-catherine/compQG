@@ -13,11 +13,18 @@ fit_comp_animal(
   random = NULL,
   by = NULL,
   repeated = FALSE,
+  maternal = FALSE,
+  age = NULL,
+  age_order = 1,
+  age_breaks = NULL,
   basis = NULL,
   traits = NULL,
   trait_family = "gaussian",
   drop_incomplete = FALSE,
   scale_covariates = FALSE,
+  by_genetic = c("full", "shared"),
+  random_structure = c("us", "idv"),
+  prune = FALSE,
   prior = c("px", "iw"),
   nitt = 13000,
   burnin = 3000,
@@ -69,6 +76,39 @@ record. This adds a permanent-environment effect for each individual
 (reported as \code{permanent}), which keeps repeated records from being
 treated as independent.}
 
+\item{maternal}{If \code{TRUE}, add a maternal genetic effect: each record
+gets the genetic value of its dam (taken from \code{pedigree}) for maternal
+performance, with covariances between relatives from the pedigree.
+It is reported as \code{maternal}, so the summaries gain
+\code{prop_maternal_logratio[a/b]}, the share of each log-ratio's variance
+due to maternal genetic effects (m2), and that variance is counted in
+the phenotypic variance. Records whose dam is unknown get a separate,
+unrelated dam each. The covariance between direct and maternal
+genetic effects is assumed to be zero: MCMCglmm cannot estimate it for
+several traits at once. To separate maternal genetic from maternal
+environmental effects, also pass a column of dam ids in \code{random}, so
+that dams with several offspring share an environmental effect.}
+
+\item{age}{Optional name of a numeric column (such as age or days in
+milk) for a random regression model of repeated records. The genetic
+values, and with \code{repeated = TRUE} the permanent-environment values,
+of each ilr coordinate then follow a curve in \code{age}: a Legendre
+polynomial of degree \code{age_order} (Kirkpatrick et al. 1990), and the
+mean curve gets the same polynomial as fixed effects. \code{\link[=compQG]{compQG()}}
+reports every summary at chosen ages, and \code{plot(type = "age")} draws
+them against age. Not yet available with \code{by} or \code{traits}.}
+
+\item{age_order}{Degree of the Legendre polynomial: 1 (default) for
+straight lines, 2 for curves. Each degree adds \code{D - 1} coefficients
+per individual, so the genetic matrix has \code{(D - 1) * (age_order + 1)}
+rows: keep it low.}
+
+\item{age_breaks}{Optional break points that split \code{age} into classes,
+each with its own residual matrix, such as \code{c(1, 3, 5)} for classes
+below 1, 1 to 3, 3 to 5, and 5 and above. Default: one residual matrix.
+Residual variance that changes with age but is forced to be equal
+inflates the genetic variance where the residual is truly largest.}
+
 \item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} or \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}. If
 its rows are named after the parts, they are matched to \code{parts} by
 name; otherwise they are taken in the order of \code{parts}. Defaults to
@@ -115,6 +155,33 @@ equations numerically singular. Only the meaning of the slopes in
 the summaries are the same either way. With \code{FALSE} (default), a
 warning suggests it when a covariate looks likely to cause trouble.}
 
+\item{by_genetic}{How the genetic matrix is built when \code{by} is used.
+\code{"full"} (default) estimates one unstructured matrix over trait x group,
+so each group's genetic matrix and the cross-group covariances are all
+free. \code{"shared"} splits each group's genetic values into a part shared
+by all groups and a group-specific deviation: the genetic matrix of
+group g is \code{G0 + G_g} and the cross-group covariance is \code{G0}. That
+needs fewer parameters when there are many responses, and keeps
+cross-group genetic correlations between 0 and 1. In simulations (600
+animals per sex, true cross-sex correlation 0.66), \code{"full"} estimated
+0.43 and \code{"shared"} 0.52, with narrower intervals but slightly lower
+coverage. Keep \code{"full"} in general; try \code{"shared"} when the
+cross-group correlation is the main question and you expect it to be
+positive.}
+
+\item{random_structure}{Structure of the extra random effects in
+\code{random} and the permanent-environment effect: \code{"us"} (default), a
+full covariance matrix, or \code{"idv"}, one variance shared by every ilr
+coordinate (\verb{V = sigma^2 I}). \code{"idv"} estimates a single parameter per
+effect, which helps for nuisance effects with few levels (batch,
+cage), and it does not depend on the ilr basis. It cannot be combined
+with \code{traits}, whose scale differs from the coordinates'.}
+
+\item{prune}{If \code{TRUE}, ancestors that carry no information for the
+records (no phenotyped descendants linking them to others) are
+removed from the pedigree with \code{\link[MCMCglmm:prunePed]{MCMCglmm::prunePed()}} before fitting.
+The results are the same, and deep pedigrees fit faster.}
+
 \item{prior}{\code{"px"} (default): parameter-expanded prior on the
 random-effect covariances. \code{"iw"}: inverse-Wishart with an isotropic
 scale. In simulations (4 replicates, 1,200 animals, 50,000 iterations)
@@ -140,7 +207,8 @@ and without the progress bar.}
 \value{
 An object of class \code{comp_animal}: a list with the MCMCglmm fit
 (\code{model}), the \code{basis}, the \code{parts}, the variance \code{components} and
-their dimensions (\code{dims}) in the order MCMCglmm stores them, the \code{by}
+their dimensions (\code{dims}) in the order MCMCglmm stores them, the
+\code{inputs} (every argument, used to refit the model), the \code{by}
 column and its \code{levels} if used, and the \code{call}.
 }
 \description{
@@ -155,8 +223,8 @@ The model is \verb{cbind(z1, ..., z_\{D-1\}) ~ trait - 1} (plus
 
 Extra random effects named in \code{random} are grouping factors with
 independent levels, such as dam identity for maternal effects or a
-litter, cage or batch. They are not linked to the pedigree, so a
-maternal \emph{genetic} effect is not available here.
+litter, cage or batch. They are not linked to the pedigree; for a
+maternal \emph{genetic} effect, use \code{maternal = TRUE}.
 
 The default chain is short, for a first look. For results to report, run
 longer and thin more (for example \verb{nitt = 203000, thin = 200}), and

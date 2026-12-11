@@ -116,7 +116,7 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
                            n_mc = 5000, gmax_ref = NULL,
                            fixed_variance = "exclude", coords = FALSE,
                            logratios = NULL, fixed_share = FALSE,
-                           traits = NULL) {
+                           traits = NULL, observed = NULL) {
   D <- nrow(basis)
   k <- ncol(basis)
   # With outside traits, V and mu cover the k ilr coordinates and then the
@@ -186,7 +186,9 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
     if (!is.null(logratios)) logratio_summaries(VA, VP, basis, logratios,
                                                 skip_h2 = names(h2_lr)),
     if (length(traits)) trait_summaries(V_full, mu_full, basis, traits, bt,
-                                        logratios, fixed_variance))
+                                        logratios, fixed_variance),
+    if (length(observed)) observed_summaries(V_full, mu_full, k, traits,
+                                             observed, fixed_variance))
 }
 
 # Summaries for outside traits modelled jointly with the composition
@@ -246,6 +248,34 @@ trait_summaries <- function(V, mu, basis, traits, bt, logratios = NULL,
                                              " ~ ", traits[tp[, 2]], "]"))
   }
   c(unlist(out), between)
+}
+
+# Observed-scale heritability and mean of non-Gaussian outside traits, via
+# QGglmm (internal). `observed` names the traits to convert, with their
+# QGglmm model ("Poisson.log" or "binom1.probit"). The latent variance
+# passed as var.p leaves out the fixed residual of a threshold trait,
+# because QGglmm's probit link adds that unit variance itself. With
+# fixed_variance = "include", QGglmm integrates over each record's
+# fixed-effect prediction; otherwise the latent mean is the average
+# prediction, so the result is conditional on the covariates.
+observed_summaries <- function(V, mu, k, traits, observed, fixed_variance) {
+  VP <- Reduce(`+`, V)
+  out <- lapply(names(observed), function(x) {
+    ix <- k + match(x, traits)
+    var_p <- VP[ix, ix]
+    if (observed[[x]] == "binom1.probit") var_p <- var_p - V$units[ix, ix]
+    mu_x <- if (is.matrix(mu)) mu[, ix] else mu[ix]
+    q <- if (fixed_variance == "include" && length(mu_x) > 1) {
+      QGglmm::QGparams(predict = mu_x, var.a = V$animal[ix, ix],
+                       var.p = var_p, model = observed[[x]], verbose = FALSE)
+    } else {
+      QGglmm::QGparams(mu = mean(mu_x), var.a = V$animal[ix, ix],
+                       var.p = var_p, model = observed[[x]], verbose = FALSE)
+    }
+    stats::setNames(c(q$h2.obs, q$mean.obs),
+                    paste0(c("h2_obs_trait[", "mean_obs_trait["), x, "]"))
+  })
+  unlist(out)
 }
 
 #' Posterior distribution of compositional genetic summaries
@@ -321,6 +351,25 @@ trait_summaries <- function(V, mu, basis, traits, bt, logratios = NULL,
 #'   not already among the pairwise log-ratios. Like the coordinates, these
 #'   are free of the unit-sum constraint, but they do not depend on the
 #'   basis.
+#' @param observed If `TRUE`, also report each Poisson or binary threshold
+#'   outside trait on the scale it was measured on (counts, or the 0/1
+#'   scale), using the QGglmm package (de Villemereuil et al. 2016):
+#'   `h2_obs_trait[x]`, the observed-scale heritability, and
+#'   `mean_obs_trait[x]`, the expected count or the prevalence. With
+#'   `fixed_variance = "include"`, QGglmm averages over every record's
+#'   fixed-effect prediction; otherwise it uses the average prediction.
+#'   Genetic correlations are not repeated: with these links the
+#'   observed-scale genetic covariances are the latent ones times one
+#'   factor per trait, so every `rG_*_trait` value already holds on the
+#'   observed scale. Ordinal traits with more than two categories are
+#'   skipped with a message.
+#' @param ages For a random regression model (`fit_comp_animal(age = )`),
+#'   the ages at which to report every summary. Rows are prefixed by the
+#'   age, as in `age=3:h2_logratio[a/b]`, and each model also gets
+#'   `VA_logratio[a/b]`, the additive genetic variance of each log-ratio,
+#'   and `rG_age=0_age=3[a/b]`, the genetic correlation of a log-ratio
+#'   between two ages. Default: every distinct age if there are at most
+#'   eight, otherwise six evenly spaced ages across the observed range.
 #' @param seed Seed for the Monte Carlo draws. With `NULL`, a seed is
 #'   chosen at random and reported. The random number stream of your
 #'   session is left as it was.
@@ -330,7 +379,8 @@ trait_summaries <- function(V, mu, basis, traits, bt, logratios = NULL,
 comp_posterior <- function(fit, prop_method = c("exact", "delta"),
                            n_draws = NULL, n_mc = 5000, seed = NULL,
                            fixed_variance = c("exclude", "include"),
-                           coords = FALSE, logratios = NULL) {
+                           coords = FALSE, logratios = NULL,
+                           observed = FALSE, ages = NULL) {
   if (!inherits(fit, "comp_animal")) {
     stop("`fit` must come from fit_comp_animal().", call. = FALSE)
   }
@@ -359,6 +409,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   basis <- fit$basis
   k <- ncol(basis)
   traits <- fit$traits
+  obs_models <- if (isTRUE(observed)) observed_models(fit) else NULL
   m <- k + length(traits)        # responses: ilr coordinates, then traits
   dims <- fit$dims
   S <- nrow(model$VCV)
@@ -368,7 +419,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   levels_by <- if (by_groups) fit$levels else "all"
 
   # Posterior mean of every covariance matrix, used for g_max signs.
-  V_mean <- draw_covariances(list(VCV = matrix(colMeans(model$VCV), 1)), 1, dims)
+  V_mean <- fit_covariances(fit, list(VCV = matrix(colMeans(model$VCV), 1)), 1)
 
   # With covariates or groups the mean differs between records, so we need
   # the fixed-effect prediction for every record. Otherwise every record has
@@ -382,8 +433,19 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   })
   names(gmax_ref) <- levels_by
 
+  if (!is.null(fit$age)) {
+    post <- age_posterior(fit, idx, ages, V_mean, prop_method, n_mc,
+                          fixed_variance, coords, lr_weights, fixed_share)
+    out <- coda::mcmc(post)
+    attr(out, "seed") <- seed
+    attr(out, "prop_method") <- prop_method
+    attr(out, "fixed_variance") <- fixed_variance
+    attr(out, "ages") <- attr(post, "ages")
+    return(out)
+  }
+
   post <- lapply(idx, function(s) {
-    V <- draw_covariances(model, s, dims)
+    V <- fit_covariances(fit, model, s)
     mu_all <- if (use_predictions) {
       fixed_predictions(model, X, m, s)
     } else {
@@ -392,7 +454,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
     if (!by_groups) {
       return(comp_summaries(mu_all, V, basis, prop_method, n_mc,
                             gmax_ref[[1]], fixed_variance, coords,
-                            lr_weights, fixed_share, traits))
+                            lr_weights, fixed_share, traits, obs_models))
     }
     # One set of summaries per group, then the genetic correlations of each
     # log-ratio between groups.
@@ -400,7 +462,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
       x <- comp_summaries(mu_all[fit$groups == l, , drop = FALSE],
                           group_covariances(V, l, fit), basis, prop_method,
                           n_mc, gmax_ref[[l]], fixed_variance, coords,
-                          lr_weights, fixed_share, traits)
+                          lr_weights, fixed_share, traits, obs_models)
       names(x) <- paste0(l, ":", names(x))
       x
     })
@@ -411,6 +473,35 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
   attr(out, "prop_method") <- prop_method
   attr(out, "fixed_variance") <- fixed_variance
   out
+}
+
+# QGglmm model for each outside trait that can be put on the observed
+# scale (internal). Gaussian traits need no conversion; ordinal threshold
+# traits with more than two categories are left out with a message.
+observed_models <- function(fit) {
+  if (!requireNamespace("QGglmm", quietly = TRUE)) {
+    stop("`observed = TRUE` needs the QGglmm package: ",
+         "install.packages(\"QGglmm\").", call. = FALSE)
+  }
+  fam <- stats::setNames(fit$trait_family, fit$traits)
+  ncat <- fit$trait_categories
+  if (is.null(ncat)) ncat <- stats::setNames(rep(2L, length(fam)), names(fam))
+  ordinal <- names(fam)[fam == "threshold" & ncat[names(fam)] > 2]
+  if (length(ordinal)) {
+    message("Observed-scale summaries are not reported for ordinal trait(s) ",
+            "with more than two categories: ", paste(ordinal, collapse = ", "),
+            ". For those, see QGglmm::QGmvparams() with model = \"ordinal\".")
+  }
+  keep <- fam %in% c("poisson", "threshold") & !names(fam) %in% ordinal
+  if (!any(keep)) {
+    if (!length(ordinal)) {
+      message("No Poisson or binary threshold traits: `observed = TRUE` ",
+              "adds nothing (Gaussian traits are already on the observed ",
+              "scale).")
+    }
+    return(NULL)
+  }
+  as.list(ifelse(fam[keep] == "poisson", "Poisson.log", "binom1.probit"))
 }
 
 # Covariance matrices for one group of a `by` model (internal): that group's
@@ -547,4 +638,109 @@ parse_logratios <- function(logratios, parts) {
   }, numeric(length(parts)))
   W <- matrix(W, nrow = length(parts), dimnames = list(parts, labels))
   W
+}
+
+# Covariance matrices of draw `s` of a fit, as draw_covariances() gives
+# them, but with a "shared" by-model rewritten in the "full" layout: one
+# (m * groups) genetic matrix with G0 + G_g on the diagonal blocks and G0
+# off the diagonal, so every later step treats both models alike
+# (internal).
+fit_covariances <- function(fit, model, s) {
+  V <- draw_covariances(model, s, fit$dims, fit$structures)
+  if (!identical(fit$by_genetic, "shared")) return(V)
+  lv <- fit$levels
+  G0 <- V$animal
+  m <- nrow(G0)
+  G <- kronecker(matrix(1, length(lv), length(lv)), G0)
+  for (g in seq_along(lv)) {
+    b <- (g - 1) * m + seq_len(m)
+    G[b, b] <- G[b, b] + V[[paste0("animal:", lv[g])]]
+  }
+  V$animal <- G
+  V[paste0("animal:", lv)] <- NULL
+  V
+}
+
+# Posterior summaries of a random regression model at chosen ages
+# (internal). The coefficient matrices C (coordinate fastest, then
+# polynomial degree) become ilr-scale covariance matrices at age t through
+# Psi(t) C Psi(t)', with Psi(t) = phi(t)' (x) I_k.
+age_posterior <- function(fit, idx, ages, V_mean, prop_method, n_mc,
+                          fixed_variance, coords, lr_weights, fixed_share) {
+  info <- fit$age
+  model <- fit$model
+  basis <- fit$basis
+  k <- ncol(basis)
+  if (is.null(ages)) {
+    seen <- sort(as.numeric(names(info$counts)))
+    ages <- if (length(seen) <= 8) seen else
+      signif(seq(info$range[1], info$range[2], length.out = 6), 3)
+  }
+  ages <- sort(unique(ages))
+  outside <- ages < info$range[1] | ages > info$range[2]
+  if (any(outside)) {
+    warning("Ages outside the observed range (", info$range[1], " to ",
+            info$range[2], ") are extrapolations: ",
+            paste(ages[outside], collapse = ", "), call. = FALSE)
+  }
+  labels <- paste0(info$column, "=", ages)
+  Phi <- legendre_basis(ages, info)                     # ages x (order + 1)
+
+  # Fixed-effect design at each age: every record's own age-curve columns
+  # are replaced by the values at that age, so covariates keep their
+  # record-level values.
+  X <- fixed_design(model)
+  n <- nrow(X) / k
+  X_age <- lapply(seq_along(ages), function(a) {
+    Xa <- X
+    for (i in seq_len(k)) for (j in seq_len(info$order)) {
+      col <- paste0("traitz", i, ":L", j)
+      if (col %in% colnames(Xa)) Xa[(i - 1) * n + seq_len(n), col] <-
+          Phi[a, j + 1]
+    }
+    Xa
+  })
+
+  at_age <- function(V, a) {
+    Psi <- kronecker(Phi[a, , drop = FALSE], diag(k))
+    out <- V
+    for (nm in names(V)) {
+      if (nrow(V[[nm]]) > k) out[[nm]] <- Psi %*% V[[nm]] %*% t(Psi)
+    }
+    if (!is.null(info$classes)) {
+      cls <- as.character(age_class(ages[a], info$breaks))
+      out <- out[!startsWith(names(out), "units:")]
+      out$units <- V[[paste0("units:", cls)]]
+    }
+    out
+  }
+  gmax_ref <- lapply(seq_along(ages), function(a) {
+    drop(basis %*% eigen(at_age(V_mean, a)$animal,
+                         symmetric = TRUE)$vectors[, 1])
+  })
+  pr <- pair_index(nrow(basis))
+  parts <- rownames(basis)
+  pair_lab <- paste0(parts[pr[, 1]], "/", parts[pr[, 2]])
+  Psi_all <- kronecker(Phi, diag(k))
+
+  post <- lapply(idx, function(s) {
+    V <- fit_covariances(fit, model, s)
+    per_age <- lapply(seq_along(ages), function(a) {
+      Va <- at_age(V, a)
+      mu <- fixed_predictions(model, X_age[[a]], k, s)
+      va <- stats::setNames(variation_matrix(Va$animal, basis)[pr],
+                            paste0("VA_logratio[", pair_lab, "]"))
+      x <- c(comp_summaries(mu, Va, basis, prop_method, n_mc, gmax_ref[[a]],
+                            fixed_variance, coords, lr_weights, fixed_share),
+             va)
+      names(x) <- paste0(labels[a], ":", names(x))
+      x
+    })
+    G_all <- Psi_all %*% V$animal %*% t(Psi_all)
+    c(unlist(per_age),
+      if (length(ages) > 1) cross_group_rG(G_all, basis, labels))
+  })
+  out <- do.call(rbind, post)
+  attr(out, "ages") <- stats::setNames(ages, labels)
+  out
 }

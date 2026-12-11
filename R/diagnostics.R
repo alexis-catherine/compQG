@@ -3,10 +3,10 @@
 #' Runs the usual checks on an MCMC chain in one call and puts a short
 #' verdict first: the smallest effective sample size, the largest lag-1
 #' autocorrelation and any Heidelberger-Welch failures, each compared with
-#' a threshold. The full tables follow: MCMCglmm's summary, effective sample
+#' a threshold. The full tables follow: effective sample
 #' sizes and autocorrelations of the fixed effects (`Sol`) and variance
 #' components (`VCV`), and Heidelberger-Welch tests of the variance
-#' components.
+#' components. For MCMCglmm's own summary of the model, use `summary(fit)`.
 #'
 #' When covariates were scaled (`scale_covariates = TRUE`) or a Gaussian
 #' outside trait was rescaled (`traits =`), the fixed effects are also
@@ -28,7 +28,7 @@
 #'   this are flagged.
 #' @return An object of class `comp_diagnostics`: a list with the `verdict`
 #'   (a data frame), `ess` and `autocorr` (each a list with `Sol` and
-#'   `VCV`), `heidel`, `summary` (MCMCglmm's summary), and `fixed_original`
+#'   `VCV`), `heidel`, and `fixed_original`
 #'   (the fixed effects in original units, or `NULL`). Printing it shows
 #'   the report.
 #' @export
@@ -77,8 +77,6 @@ comp_diagnostics <- function(fit, file = NULL, ess_min = 1000,
 
   out <- list(verdict = verdict, n_draws = nrow(model$Sol),
               ess = ess, autocorr = ac, heidel = heidel,
-              summary = if (inherits(fit, "comp_animal")) summary(fit) else
-                summary(model),
               fixed_original = if (inherits(fit, "comp_animal"))
                 fixed_original_units(fit) else NULL)
   class(out) <- "comp_diagnostics"
@@ -111,8 +109,6 @@ print.comp_diagnostics <- function(x, ...) {
     cat("\n--- Fixed effects in original units ---\n")
     print.data.frame(x$fixed_original, row.names = FALSE, digits = 4)
   }
-  cat("\n--- MCMCglmm summary ---\n")
-  print(x$summary)
   cat("\n--- Effective sample sizes: fixed effects (Sol) ---\n")
   print(round(x$ess$Sol, 1))
   cat("\n--- Effective sample sizes: variance components (VCV) ---\n")

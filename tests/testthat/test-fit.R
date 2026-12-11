@@ -418,3 +418,39 @@ test_that("comp_diagnostics() reports a verdict, files and original units", {
   expect_s3_class(comp_diagnostics(fit$model), "comp_diagnostics")
   expect_error(comp_diagnostics(1), "MCMCglmm")
 })
+
+test_that("prior sensitivity and Gelman-Rubin helpers refit the same model", {
+  skip_on_cran()
+  set.seed(17)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.2)))
+  dat$x <- rnorm(nrow(dat))
+  fit <- fit_comp_animal(dat, c("a", "b", "c"), ped, covariates = "x",
+                         nitt = 600, burnin = 100, thin = 5)
+  expect_equal(fit$inputs$prior, "px")
+  expect_equal(fit$inputs$covariates, "x")
+
+  set.seed(1); a <- runif(1)
+  set.seed(1)
+  ps <- comp_prior_sensitivity(fit, n_mc = 50)
+  b <- runif(1)
+  expect_equal(a, b)                            # user's RNG untouched
+  expect_equal(ps$priors, c("px", "iw"))
+  expect_equal(ps$refit$inputs$prior, "iw")
+  expect_true(all(c("px", "iw", "shift", "shift_rel", "flag") %in%
+                    names(ps$table)))
+  expect_equal(ps$table$shift, ps$table$iw - ps$table$px)
+  expect_output(print(ps), "Prior sensitivity")
+
+  g <- comp_gelman(fit, chains = 3, cores = 2)
+  expect_length(g$fits, 3)
+  expect_equal(nrow(g$pooled$model$Sol), 3 * nrow(fit$model$Sol))
+  expect_true(all(c("model", "summary") %in% g$psrf$level))
+  expect_true("h2_logratio[a/b]" %in% g$psrf$parameter)
+  expect_true(all(g$psrf$psrf > 0.9, na.rm = TRUE))
+  expect_output(print(g), "Gelman-Rubin")
+  # different seeds: the chains are not copies
+  expect_false(isTRUE(all.equal(g$fits[[2]]$model$VCV, g$fits[[3]]$model$VCV)))
+  expect_s3_class(compQG(g$pooled, n_mc = 50), "compQG_summary")
+  expect_error(comp_gelman(fit, chains = 1), "at least 2")
+})

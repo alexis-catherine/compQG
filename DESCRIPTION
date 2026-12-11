@@ -21,6 +21,7 @@ Imports:
     grDevices,
     MASS,
     MCMCglmm,
+    parallel,
     stats,
     utils,
     withr
@@ -28,8 +29,11 @@ Suggests:
     callr,
     cli,
     compositions,
+    generics,
     knitr,
+    QGglmm,
     rmarkdown,
+    tibble,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Config/testthat/edition: 3

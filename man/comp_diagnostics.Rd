@@ -21,7 +21,7 @@ this are flagged.}
 \value{
 An object of class \code{comp_diagnostics}: a list with the \code{verdict}
 (a data frame), \code{ess} and \code{autocorr} (each a list with \code{Sol} and
-\code{VCV}), \code{heidel}, \code{summary} (MCMCglmm's summary), and \code{fixed_original}
+\code{VCV}), \code{heidel}, and \code{fixed_original}
 (the fixed effects in original units, or \code{NULL}). Printing it shows
 the report.
 }
@@ -29,10 +29,10 @@ the report.
 Runs the usual checks on an MCMC chain in one call and puts a short
 verdict first: the smallest effective sample size, the largest lag-1
 autocorrelation and any Heidelberger-Welch failures, each compared with
-a threshold. The full tables follow: MCMCglmm's summary, effective sample
+a threshold. The full tables follow: effective sample
 sizes and autocorrelations of the fixed effects (\code{Sol}) and variance
 components (\code{VCV}), and Heidelberger-Welch tests of the variance
-components.
+components. For MCMCglmm's own summary of the model, use \code{summary(fit)}.
 }
 \details{
 When covariates were scaled (\code{scale_covariates = TRUE}) or a Gaussian

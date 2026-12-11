@@ -66,6 +66,10 @@ compQG <- function(fit, prob = 0.95, ...) {
   attr(out, "seed") <- attr(post, "seed")
   attr(out, "prop_method") <- attr(post, "prop_method")
   attr(out, "fixed_variance") <- attr(post, "fixed_variance")
+  if (!is.null(attr(post, "ages"))) {
+    attr(out, "ages") <- attr(post, "ages")
+    attr(out, "age_counts") <- fit$age$counts
+  }
   if (length(fit$traits)) {
     attr(out, "trait_family") <- stats::setNames(
       if (is.null(fit$trait_family)) rep("gaussian", length(fit$traits))
@@ -188,8 +192,11 @@ print.compQG_summary <- function(x, digits = 3, ...) {
     ng <- fam[fam != "gaussian"]
     msg <- paste0("Trait(s) ", paste0(names(ng), " (", ng, ")", collapse = ", "),
                   " are summarised on the latent scale: log scale for ",
-                  "poisson, liability scale for threshold. The QGglmm ",
-                  "package converts these to the observed scale.")
+                  "poisson, liability scale for threshold. ",
+                  if (any(section == "trait_obs")) paste0(
+                    "h2_obs_trait and mean_obs_trait give the observed ",
+                    "scale; genetic correlations are the same on both.")
+                  else "compQG(fit, observed = TRUE) adds the observed scale.")
     cat("\n", paste(strwrap(msg, width = getOption("width", 80)),
                     collapse = "\n"), "\n", sep = "")
   }
@@ -214,6 +221,7 @@ summary_sections <- c(
                 "scale). Parts with the same sign shift together ",
                 "genetically, relative to the rest."),
   logratio = "Heritability of each log-ratio, log(a / b).",
+  va_logratio = "Additive genetic variance of each log-ratio, log(a / b).",
   other = "Share of each log-ratio's variance due to other random effects.",
   fixed = paste0("Share of each log-ratio's phenotypic variance explained ",
                  "by the covariates (marginal R-squared)."),
@@ -224,6 +232,8 @@ summary_sections <- c(
                    "shared genetics."),
   cross = "Genetic correlation of each log-ratio (and trait) between groups.",
   trait_h2 = "Heritability of each outside trait.",
+  trait_obs = paste0("Outside traits on the observed scale (QGglmm): ",
+                     "heritability, and the expected count or prevalence."),
   trait_r2 = paste0("Genetic R-squared: the share of each outside trait's ",
                     "genetic variance explained by the composition's genetic ",
                     "values. It summarises the whole composition at once and ",
@@ -247,6 +257,7 @@ summary_section <- function(name) {
   out[name %in% c("h2_min", "h2_max")] <- "range"
   out[name == "gmax_share" | startsWith(name, "gmax[")] <- "gmax"
   out[startsWith(name, "h2_logratio[")] <- "logratio"
+  out[startsWith(name, "VA_logratio[")] <- "va_logratio"
   out[startsWith(name, "prop_")] <- "other"
   out[startsWith(name, "R2_fixed_")] <- "fixed"
   out[startsWith(name, "h2_prop[")] <- "h2_prop"
@@ -256,6 +267,7 @@ summary_section <- function(name) {
                name)] <- "cross"
   out[startsWith(name, "h2_trait[")] <- "trait_h2"
   out[startsWith(name, "R2_genetic[")] <- "trait_r2"
+  out[grepl("^(h2|mean)_obs_trait\\[", name)] <- "trait_obs"
   out[startsWith(name, "rG_prop_trait[")] <- "trait_prop"
   out[startsWith(name, "rG_logratio_trait[")] <- "trait_lr"
   out[startsWith(name, "rG_traits[")] <- "traits"

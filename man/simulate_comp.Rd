@@ -9,7 +9,8 @@ simulate_comp(
   params = comp_params(),
   counts = NULL,
   delta = 0.001,
-  phenotyped = NULL
+  phenotyped = NULL,
+  VM = NULL
 )
 }
 \arguments{
@@ -26,6 +27,11 @@ depth varies lognormally around it.}
 
 \item{phenotyped}{Optional ids of the individuals to return. Default:
 everyone in the pedigree.}
+
+\item{VM}{Optional maternal genetic covariance matrix on the ilr scale,
+the same size as \code{params$VA}. Each record then also carries its dam's
+maternal genetic value, as fitted by
+\code{fit_comp_animal(maternal = TRUE)}.}
 }
 \value{
 A data frame with an \code{animal} column and one column of

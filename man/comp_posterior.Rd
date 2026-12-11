@@ -12,7 +12,9 @@ comp_posterior(
   seed = NULL,
   fixed_variance = c("exclude", "include"),
   coords = FALSE,
-  logratios = NULL
+  logratios = NULL,
+  observed = FALSE,
+  ages = NULL
 )
 }
 \arguments{
@@ -66,6 +68,27 @@ correlation between each pair, and \code{h2_logratio[...]} for any that are
 not already among the pairwise log-ratios. Like the coordinates, these
 are free of the unit-sum constraint, but they do not depend on the
 basis.}
+
+\item{observed}{If \code{TRUE}, also report each Poisson or binary threshold
+outside trait on the scale it was measured on (counts, or the 0/1
+scale), using the QGglmm package (de Villemereuil et al. 2016):
+\code{h2_obs_trait[x]}, the observed-scale heritability, and
+\code{mean_obs_trait[x]}, the expected count or the prevalence. With
+\code{fixed_variance = "include"}, QGglmm averages over every record's
+fixed-effect prediction; otherwise it uses the average prediction.
+Genetic correlations are not repeated: with these links the
+observed-scale genetic covariances are the latent ones times one
+factor per trait, so every \verb{rG_*_trait} value already holds on the
+observed scale. Ordinal traits with more than two categories are
+skipped with a message.}
+
+\item{ages}{For a random regression model (\code{fit_comp_animal(age = )}),
+the ages at which to report every summary. Rows are prefixed by the
+age, as in \code{age=3:h2_logratio[a/b]}, and each model also gets
+\code{VA_logratio[a/b]}, the additive genetic variance of each log-ratio,
+and \verb{rG_age=0_age=3[a/b]}, the genetic correlation of a log-ratio
+between two ages. Default: every distinct age if there are at most
+eight, otherwise six evenly spaced ages across the observed range.}
 }
 \value{
 A \link[coda:mcmc]{coda::mcmc} object with one column per summary. The seed is
