@@ -1,582 +1,235 @@
 ---
-title: "Getting started with compQG"
+title: "Get started with compQG"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Getting started with compQG}
+  %\VignetteIndexEntry{Get started with compQG}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+<!-- This file is generated from compQG.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+
+
+`compQG` estimates heritabilities and genetic correlations of
+compositional traits: parts of a whole, such as white blood cell
+proportions, milk composition or microbiome relative abundances. It maps
+the parts to isometric log-ratio (ilr) coordinates, fits a multivariate
+animal model to them with MCMCglmm, and reports the results on two scales
+that do not depend on how the coordinates were chosen:
+
+* log-ratios between parts, such as the heritability of
+  log(neutrophils / lymphocytes);
+* proportions, such as the heritability of the neutrophil share
+  itself.
+
+This article runs a complete analysis in five steps. The other articles go
+deeper; they are listed at the end.
+
+## Install
+
+
+```r
+# install.packages("remotes")
+remotes::install_github("alexis-catherine/compQG")
 ```
 
-`compQG` fits quantitative genetic models to **compositional traits**: parts of
-a whole, such as white blood cell proportions, microbiome relative
-abundances or diet fractions. The parts are mapped to isometric log-ratio
-(ilr) coordinates, a multivariate animal model is fitted to those
-coordinates with MCMCglmm, and the genetic parameters are reported on two
-scales that do not depend on which ilr basis was used:
 
-* **log-ratios** between pairs of parts, such as the heritability of
-  log(neutrophils / lymphocytes);
-* **proportions**, such as the heritability of the neutrophil share itself.
-
-This vignette walks through a full analysis on simulated data. The main
-functions are:
-
-| Function | What it does |
-| --- | --- |
-| `replace_zeros()` | Replaces zeros, which have no log-ratio (section 2) |
-| `fit_comp_animal()` | Fits the model, optionally with covariates, extra random effects, repeated records, groups such as sex, and outside traits (sections 3, 5 to 8) |
-| `comp_diagnostics()` | Convergence checks in one call (section 3) |
-| `comp_gelman()` | Runs more chains and checks that they agree (Gelman-Rubin); pools them (section 3) |
-| `comp_prior_sensitivity()` | Refits with the other prior and flags summaries that move (section 3) |
-| `compQG()` | Heritabilities and genetic correlations of the parts, log-ratios and outside traits (section 4) |
-| `summary()` | MCMCglmm's own summary of the model on the ilr scale (section 4) |
-| `plot()`, `tidy()` | Forest plots, g_max loadings, variance-share bars and age curves; a tidy data frame (sections 4, 6) |
-| `comp_posterior()` | The full posterior of every summary, for your own plots |
-| `to_proportion_scale()` | Back-transforms any set of ilr-scale parameters to proportions |
-| `comp_sbp_basis()` | A basis of balances you choose (section 9) |
-| `simulate_pedigree()`, `simulate_comp()`, `simulate_trait()` | Simulated data with known truths, including maternal genetic effects and outside traits (sections 6, 8) |
-
-```{r setup}
+```r
 library(compQG)
 ```
 
 ## 1. Data
 
-`compQG` needs two tables: one row per record with an id column and one
-column per part, and a pedigree whose first three columns are id, dam and
-sire, with parents before offspring.
+The data are one row per record, with an id column and one column per
+part (proportions, percentages or counts; each row is rescaled to sum to
+one), and a pedigree of id, dam and sire, with unknown parents as `NA` or
+`0`.
 
-Here we simulate both. `comp_params()` sets the true genetic parameters,
-built on the log scale of each part's amount. One part, `eos`, is rare
-(5% of the total).
+Here we simulate both, with known true values. `comp_params()` sets the
+genetic parameters of a four-part composition in which eosinophils are
+rare (5% of the total).
 
-```{r simulate}
+
+```r
 set.seed(1)
-ped <- simulate_pedigree(n_gen = 2, n_per_gen = 300, n_sires = 30)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
 truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
                      h2 = 0.3, structure = "pleio")
 dat <- simulate_comp(ped, truth)
 head(dat)
+#>   animal      neut     lymph       mono        eos
+#> 1   g0_1 0.3801276 0.3662674 0.06533082 0.18827409
+#> 2   g0_2 0.5733391 0.2725413 0.13057977 0.02353979
+#> 3   g0_3 0.3898466 0.3185243 0.26166022 0.02996887
+#> 4   g0_4 0.5233933 0.2648924 0.14943200 0.06228226
+#> 5   g0_5 0.3628148 0.3934008 0.08263991 0.16114454
+#> 6   g0_6 0.6147236 0.1575977 0.19041602 0.03726268
+head(ped)
+#>   animal  dam sire gen
+#> 1   g0_1 <NA> <NA>   0
+#> 2   g0_2 <NA> <NA>   0
+#> 3   g0_3 <NA> <NA>   0
+#> 4   g0_4 <NA> <NA>   0
+#> 5   g0_5 <NA> <NA>   0
+#> 6   g0_6 <NA> <NA>   0
 ```
 
-Every row is closed to sum to 1, so proportions, percentages and counts are
-all accepted. If the row totals are not already 1, you get a warning that
-reports their range, so that a part left out by mistake does not go
-unnoticed.
-
-## 2. Zeros
-
-A zero has no logarithm, so the model cannot use it. Count data often
-have zeros for rare parts. Here we simulate counts of about 200 cells per
-individual:
-
-```{r zeros}
-counts <- simulate_comp(ped, truth, counts = 200)
-```
-
-`simulate_comp()` has already replaced the zeros. With real data,
-`fit_comp_animal()` stops with a message that says how many zeros there
-are, which parts they are in, and how to replace them. `replace_zeros()`
-offers two methods:
-
-```{r replace}
-Y <- rbind(c(neut = 120, lymph = 75, mono = 5, eos = 0),
-           c(neut = 90, lymph = 95, mono = 12, eos = 3))
-replace_zeros(Y, delta = 1e-3)            # multiplicative replacement
-replace_zeros(Y, method = "squeeze")      # Smithson and Verkuilen (2006)
-```
-
-The warning is expected here: these are counts, so each row is rescaled
-to proportions first. Both methods change log-ratios involving the rare part, so it is worth checking
-that conclusions hold across methods and values of `delta`.
-
-## 3. Fitting the model
+## 2. Fit
 
 `fit_comp_animal()` takes the data, the names of the part columns and the
 pedigree. It builds the multivariate MCMCglmm model for you.
 
-With real data, a few things are handled for you or reported clearly:
 
-* **Ids.** If the id column is not called `animal`, name it with
-  `id = "cow_id"`. The pedigree may list id, sire, dam in any order as long
-  as the parent columns are called `dam` and `sire`. Unknown parents can be
-  `0` or `NA`, parents missing from the pedigree are added as founders, and
-  the pedigree is sorted so that parents come first.
-* **Incomplete records.** Records with missing parts, covariates or ids,
-  or with ids not in the pedigree, stop the fit with a count of each. Add
-  `drop_incomplete = TRUE` to drop them.
-* **Percentages.** Parts that sum to 100 in every row are taken as
-  percentages. List every part, including any remainder such as water in
-  milk; leaving one out changes every log-ratio.
-* **Covariates** such as birth year, with a large mean and a small
-  spread, can make MCMCglmm's equations singular. A warning flags them;
-  `scale_covariates = TRUE` runs each numeric covariate through `scale()`
-  first. Summaries do not change, only the units of the raw slopes.
-
-The chain below is deliberately short so this vignette builds quickly. For
-results you report, use far longer chains, for example
-`nitt = 203000, burnin = 3000, thin = 200`, and check that every effective
-sample size in the summary is at least a few hundred.
-
-```{r fit}
+```r
 parts <- c("neut", "lymph", "mono", "eos")
 fit <- fit_comp_animal(dat, parts = parts, pedigree = ped,
-                       nitt = 3000, burnin = 1000, thin = 2)
+                       nitt = 43000, burnin = 3000, thin = 40)
 fit
+#> Compositional animal model (ilr scale, MCMCglmm)
+#>   Parts (4): neut, lymph, mono, eos
+#>   Records: 1600 on 1600 individuals
+#>   Variance components: animal, units
+#>   Posterior draws kept: 1000
 ```
 
-Before reading any results, check that the chain has converged.
-`comp_diagnostics()` runs the usual checks in one call and starts with a
-short verdict; `comp_diagnostics(fit, file = "out/fit1")` also writes the
-report to a text file and trace plots to a PDF:
+This chain keeps 1,000 draws and took about two minutes on a laptop. For results you
+report, run longer, for example `nitt = 203000, burnin = 3000,
+thin = 200`, and see `vignette("priors-convergence")`.
 
-```{r diagnostics}
+## 3. Check convergence
+
+`comp_diagnostics()` runs the usual checks. Its verdict comes first;
+printing the whole object also shows every effective sample size,
+autocorrelation and Heidelberger-Welch test.
+
+
+```r
 d <- comp_diagnostics(fit)
 d$verdict
+#>                               check   value                  worst threshold
+#> 1    Smallest effective sample size 443.000 traitz2:traitz3.animal    >= 400
+#> 2     Largest lag-1 autocorrelation   0.255 traitz2:traitz3.animal    <= 0.1
+#> 3 Heidelberger-Welch failures (VCV)   0.000                                0
+#>   status
+#> 1     ok
+#> 2  CHECK
+#> 3     ok
 ```
 
-With a chain this short, the checks fail, as they should.
+Here the autocorrelation between kept draws is above 0.1 for one genetic
+covariance, so a run for publication would thin more.
 
-One chain can look stable and still be stuck. `comp_gelman()` runs more
-chains of the same model from different starting seeds, in parallel where
-your computer allows, and computes the Gelman-Rubin statistic (R-hat) for
-every model parameter and every summary. Values near 1 mean the chains
-agree. The chains are also pooled into one fit for `compQG()`:
+## 4. Results
 
-```{r gelman, eval = FALSE}
-g <- comp_gelman(fit, chains = 4)
-g                          # verdict, and any parameter above 1.1
-compQG(g$pooled)           # results from all chains together
-```
+`compQG()` gives every summary with its posterior median, 95% credible
+interval and effective sample size, grouped into labelled sections:
 
-Results should not depend much on the prior. `comp_prior_sensitivity()`
-refits with the other prior (`"iw"` if you used `"px"`) and lists every
-summary side by side, flagging those whose estimate moves by more than a
-quarter of its credible interval:
 
-```{r sensitivity, eval = FALSE}
-ps <- comp_prior_sensitivity(fit)
-ps                         # flagged summaries first
-ps$table                   # everything
-```
-
-Both refit the model, so each takes as long as the original fit (per
-chain).
-
-The default prior is parameter-expanded (`prior = "px"`). In simulations the
-alternative inverse-Wishart prior (`prior = "iw"`) pulled weak
-heritabilities up and genetic correlations toward zero.
-
-## 4. Summaries
-
-`compQG()` gives the main results: the posterior median, a 95% credible
-interval and the effective sample size of each summary, printed in
-sections that each start with a line saying what its rows mean. The
-object itself is one data frame with every row, for your own tables and
-plots:
-
-```{r summary}
-s <- compQG(fit, n_mc = 500, seed = 1)
+```r
+s <- compQG(fit, seed = 1)
 s
+#> Compositional animal model: posterior median and 95% HPD interval
+#> Heritabilities are conditional on the fixed effects.
+#>
+#> Range of h2 over all log-contrasts
+#>  parameter estimate lower upper ess
+#>     h2_min    0.102 0.043 0.162 356
+#>     h2_max    0.557 0.464 0.653 844
+#>
+#> Leading genetic axis: share of genetic variance, clr loadings
+#>    parameter estimate  lower  upper  ess
+#>   gmax_share    0.737  0.649  0.830  331
+#>   gmax[neut]    0.456  0.364  0.537 1000
+#>  gmax[lymph]   -0.558 -0.653 -0.452 1000
+#>   gmax[mono]    0.536  0.449  0.610 1000
+#>    gmax[eos]   -0.436 -0.545 -0.319 1000
+#>
+#> Heritability of log-ratios
+#>                parameter estimate  lower upper  ess
+#>  h2_logratio[neut/lymph]    0.524 0.4309 0.622 1000
+#>   h2_logratio[neut/mono]    0.169 0.0979 0.241  516
+#>    h2_logratio[neut/eos]    0.314 0.2282 0.399  741
+#>  h2_logratio[lymph/mono]    0.378 0.2857 0.461 1000
+#>   h2_logratio[lymph/eos]    0.145 0.0763 0.230  304
+#>    h2_logratio[mono/eos]    0.284 0.2010 0.374  760
+#>
+#> Evolvability: V_A of log-ratios (mean-standardised) and CV_A (%) of proportions
+#>                parameter estimate   lower  upper  ess
+#>  VA_logratio[neut/lymph]    0.425  0.3238  0.525 1000
+#>   VA_logratio[neut/mono]    0.114  0.0647  0.166  528
+#>    VA_logratio[neut/eos]    0.335  0.2218  0.429  762
+#>  VA_logratio[lymph/mono]    0.450  0.3240  0.572 1000
+#>   VA_logratio[lymph/eos]    0.142  0.0665  0.222  298
+#>    VA_logratio[mono/eos]    0.401  0.2706  0.556  771
+#>           CVA_prop[neut]   21.060 18.2983 23.950 1176
+#>          CVA_prop[lymph]   36.954 32.7157 41.225 1000
+#>           CVA_prop[mono]   28.905 23.1414 33.707  764
+#>            CVA_prop[eos]   36.974 29.9942 44.648  466
+#>
+#> Heritability of proportions
+#>       parameter estimate lower upper  ess
+#>   h2_prop[neut]    0.413 0.324 0.503 1155
+#>  h2_prop[lymph]    0.470 0.372 0.560 1000
+#>   h2_prop[mono]    0.192 0.121 0.254  589
+#>    h2_prop[eos]    0.161 0.108 0.229  460
+#>
+#> Genetic correlations of proportions (shaped by the unit sum)
+#>            parameter estimate  lower  upper ess
+#>  rG_prop[neut/lymph]   -0.924 -0.958 -0.873 486
+#>   rG_prop[neut/mono]    0.258  0.025  0.493 502
+#>    rG_prop[neut/eos]   -0.584 -0.748 -0.376 382
+#>  rG_prop[lymph/mono]   -0.578 -0.739 -0.409 829
+#>   rG_prop[lymph/eos]    0.557  0.318  0.747 314
+#>    rG_prop[mono/eos]   -0.524 -0.759 -0.256 429
+#>
+#> Monte Carlo seed: 1
+#> Some effective sample sizes are below 400.
 ```
 
-`summary(fit)` is MCMCglmm's own summary of the model: DIC, the genetic
-(G) and residual (R) covariance matrices, and the fixed effects with
-pMCMC. That model is fitted to the D - 1 ilr coordinates, not to the
-parts, so its "traits" are `z1`, `z2`, ... rather than part names. Each
-coordinate is a contrast between groups of parts. The key printed at the
-end says which: `z1 = neut / lymph+mono+eos` compares neutrophils with the
-geometric mean of the other three. These numbers depend on the basis, so
-use them to check the fit (convergence, effective sample sizes, fixed
-effects), and use `compQG()` for results about the parts.
+The most used rows are:
 
-```{r mcmcglmm-summary}
-summary(fit)
+* `h2_logratio[a/b]`: heritability of log(a / b).
+* `h2_prop[part]`: heritability of that part's proportion.
+* `rG_prop[a/b]`: genetic correlation between two proportions. Part of it
+  is forced by the unit sum; see `vignette("reading-output")`.
+* `h2_min`, `h2_max`: the least and most heritable log-contrast.
+
+Because the data are simulated, we can compare with the truth:
+
+
+```r
+round(comp_to_proportion(truth$mu, truth$VA, truth$VR, truth$basis)$h2, 2)
+#>  neut lymph  mono   eos
+#>  0.40  0.46  0.20  0.15
 ```
 
-How to read the rows:
+## 5. Plot
 
-| Name | Meaning |
-| --- | --- |
-| `h2_logratio[a/b]` | Heritability of log(a / b) |
-| `h2_min`, `h2_max` | Least and most heritable log-contrast. Read these as a range. |
-| `gmax_share`, `gmax[part]` | Share of genetic variance along the leading genetic direction, and its loadings |
-| `h2_prop[part]` | Heritability of the proportion of that part |
-| `rG_prop[a/b]` | Genetic correlation between the proportions of two parts |
-| `h2_coord[a+b / c]`, `rG_coord[x ~ y]` | Only with `coords = TRUE`: heritability of one ilr coordinate, and genetic correlation between two (section 9) |
-| `rG_logratio[a/c ~ b/c]` | Only with `logratios = ...`: genetic correlation between two log-ratios you name (below) |
-| `R2_fixed_logratio[a/b]` | With covariates: share of each log-ratio's variance they explain (section 5) |
-| `prop_<effect>_logratio[a/b]` | With extra random effects: share of each log-ratio's variance due to that effect (section 6) |
-| `F:...`, `rG_F_M[a/b]` | With `by`: summaries per group, and genetic correlations between groups (section 7) |
-| `h2_trait[x]`, `R2_genetic[x]`, `rG_prop_trait[x ~ part]`, `rG_logratio_trait[x ~ a/b]` | With `traits`: results for outside traits (section 8) |
-| `h2_obs_trait[x]`, `mean_obs_trait[x]` | With `observed = TRUE`: counts and binary traits on the observed scale (section 8) |
 
-Proportion-scale summaries use Monte Carlo draws. The seed is printed so
-the numbers can be reproduced exactly; pass `seed` as above to fix it.
-
-With a chain this short the effective sample sizes are far too low, and
-the estimates should not be trusted. They are here only to show the
-output. In longer runs on simulated data (1,200 animals, 50,000
-iterations), the 95% intervals covered the true values 99% of the time.
-
-### Two scales, two answers
-
-The same model can say quite different things on the two scales,
-especially for rare parts. A rare part's proportion can barely vary in
-absolute terms, so its proportion-scale heritability can be low even when
-the log-ratios involving it are clearly heritable. Neither answer is wrong:
-they describe different traits. Report the scale that matches your
-biological question.
-
-### Do two parts shift together genetically?
-
-`rG_prop` answers this for the percentages as measured, but part of any
-correlation between proportions is forced by the unit sum: when one part
-goes up, the others must go down. Proportions carry only relative
-information, so a genetic correlation between two single parts, free of
-that constraint, cannot be estimated. What can be estimated is the genetic
-correlation between log-ratios, for example each cell type against a
-common reference. Name them with `logratios`; `+` joins parts into a
-geometric mean:
-
-```{r logratios}
-s_lr <- compQG(fit, n_mc = 300, seed = 1,
-                logratios = c("neut/lymph", "mono/lymph", "neut+mono/eos"))
-s_lr[grepl("^rG_logratio|^h2_logratio\\[neut\\+", s_lr$parameter), ]
-```
-
-These do not depend on the ilr basis. Log-ratios already among the
-pairwise `h2_logratio` rows are not repeated.
-
-`to_proportion_scale()` maps any set of parameters to the proportion scale.
-The `"exact"` method is the default. The faster `"delta"` method can be far
-off for rare parts:
-
-```{r scales}
-rare <- comp_params(c(neut = 0.5, lymph = 0.3, mono = 0.195, eos = 0.005),
-                    var_amount = 1)
-set.seed(2)
-round(rbind(
-  exact = to_proportion_scale(rare$mu, rare$VA, rare$VR, rare$basis)$h2,
-  delta = to_proportion_scale(rare$mu, rare$VA, rare$VR, rare$basis,
-                              method = "delta")$h2), 3)
-```
-
-You can also apply `to_proportion_scale()` to a fitted model yourself, for
-example at the posterior means. MCMCglmm stores each covariance matrix
-column by column in `fit$model$VCV`: first the k × k genetic matrix, then
-the k × k residual matrix, where k is the number of ilr coordinates. The
-first k columns of `fit$model$Sol` are the means.
-
-```{r from-fit}
-k <- ncol(fit$basis)
-V <- colMeans(fit$model$VCV)
-VA <- matrix(V[seq_len(k^2)], k, k)
-VR <- matrix(V[k^2 + seq_len(k^2)], k, k)
-mu <- colMeans(fit$model$Sol[, seq_len(k)])
-set.seed(3)
-round(to_proportion_scale(mu, VA, VR, fit$basis)$h2, 3)
-```
-
-This gives a single plug-in value per part. `compQG()` instead applies the
-same calculation to every posterior draw, which is what gives its
-intervals, so its medians can differ a little. With covariates, extra
-random effects or `by`, the layout of `VCV` and `Sol` changes, and
-`compQG()` handles that for you.
-
-### Plots and tidy output
-
-`plot()` draws the summaries as forest plots, one panel per kind of
-summary, and `type = "gmax"` draws the loadings of the main genetic axis.
-Colours are from the Okabe-Ito palette, which stays readable with colour
-blindness. Pick panels with `sections`, using the names of the printed
-sections (`"logratio"`, `"h2_prop"`, `"rG_prop"`, `"cross"`, `"trait_lr"`
-and so on):
-
-```{r plots, fig.width = 6, fig.height = 6}
+```r
 plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
 ```
 
-```{r plot-gmax, fig.width = 5, fig.height = 3.5}
-plot(s, type = "gmax")
-```
+<div class="figure">
+<img src="figures/compQG-plot-1.png" alt="plot of chunk plot" width="672" />
+</div>
 
-`plot(fit)` works too: it runs `compQG()` first (pass its arguments,
-such as `seed`, through `plot()`), and `plot(fit, type = "trace")` draws
-MCMC traces. For several plots, compute `s` once and plot that.
+`summary(fit)` shows MCMCglmm's own summary of the model on the ilr
+coordinate scale (the "traits" `z1`, `z2`, `z3`); use it to check the
+fit, and `compQG()` for results about the parts.
 
-For your own tables and ggplot2 figures, `generics::tidy(fit)` (or
-`broom::tidy(fit)`) returns one row per summary with `term`, `estimate`,
-`conf.low`, `conf.high`, `ess`, `section` and, in a `by` model, `group`.
+## Where next
 
-## 5. Covariates and fixed-effect variance
-
-Covariates get a separate effect on each ilr coordinate:
-
-```{r covariates}
-dat$age <- round(runif(nrow(dat), 1, 5))
-fit_age <- fit_comp_animal(dat, parts, ped, covariates = "age",
-                           nitt = 3000, burnin = 1000, thin = 2)
-```
-
-By default, heritabilities are **conditional**: variance explained by the
-covariates is left out of the phenotypic variance. To count it instead:
-
-```{r fixed-variance}
-s_ex <- compQG(fit_age, n_mc = 300, seed = 1)
-s_in <- compQG(fit_age, n_mc = 300, seed = 1, fixed_variance = "include")
-data.frame(parameter = s_ex$parameter[4:6],
-           conditional = round(s_ex$estimate[4:6], 3),
-           including_age = round(s_in$estimate[4:6], 3))
-```
-
-Here age has no real effect, so the two agree closely. You do not need to
-fit twice to see this: with covariates, `compQG()` reports
-`R2_fixed_logratio[a/b]`, the share of each log-ratio's variance that the
-covariates explain, and its first lines say how much counting it would
-change the heritabilities:
-
-```{r fixed-share}
-s_ex[grepl("^R2_fixed", s_ex$parameter), ]
-```
-
-## 6. Other random effects and repeated records
-
-Extra random effects, such as litter, cage or batch, go in `random`. Each
-gets its own covariance matrix, and `compQG()` reports its share of each
-log-ratio's variance as `prop_<effect>_logratio[a/b]`. If individuals have
-more than one record, set `repeated = TRUE` to add a permanent-environment
-effect.
-
-```{r random, eval = FALSE}
-fit_comp_animal(dat, parts, ped, random = "batch")
-fit_comp_animal(dat_repeated, parts, ped, repeated = TRUE)
-```
-
-With several nuisance effects, `random_structure = "idv"` gives each one a
-single variance shared by all coordinates instead of a full matrix, which
-saves parameters and mixes better. Since every ilr basis is a rotation of
-the others, one shared variance means the same thing in any basis. Keep
-the default (`"us"`) for effects whose share of each log-ratio you want to
-read.
-
-`prune = TRUE` drops pedigree members who are not ancestors of a recorded
-individual. They carry no information, and leaving them out speeds up
-each iteration.
-
-### Variance shares
-
-`plot(s, type = "partition")` stacks, for each log-ratio, the share of its
-variance due to additive genetic effects, each extra random effect and
-the residual. With `by` or `age`, each log-ratio gets a panel with one bar
-per group or age.
-
-### Genetic variance that changes with age
-
-With repeated records across ages (milk composition across lactation,
-blood cell counts across life), `age = "age"` fits a random regression
-animal model: each individual's genetic value for each ilr coordinate
-follows a Legendre polynomial in age, of degree `age_order` (1 for
-straight lines, 2 for curves), and with `repeated = TRUE` so does its
-permanent-environment value. `age_breaks` gives each class of ages its own
-residual matrix; residual variance that really changes with age, but is
-forced to be equal, inflates the genetic variance where the residual is
-largest.
-
-```{r age, eval = FALSE}
-fit_age <- fit_comp_animal(dat_long, parts, ped, age = "age",
-                           repeated = TRUE, age_order = 1,
-                           age_breaks = c(1, 3, 5))
-s_age <- compQG(fit_age, ages = 0:7)
-plot(s_age, type = "age")         # V_A and h2 of each log-ratio by age
-plot(s_age, type = "partition")   # variance shares, one bar per age
-```
-
-Every summary is then reported at each age in `ages`, prefixed as in
-`age=3:h2_logratio[a/b]`, with `VA_logratio[a/b]`, the genetic variance of
-each log-ratio, and `rG_age=0_age=7[a/b]`, the genetic correlation of a
-log-ratio between two ages. A correlation well below 1 means different
-genes act at different ages. The genetic matrix has `(D - 1) *
-(age_order + 1)` rows, so parameters multiply quickly: keep `age_order`
-low, and be wary of ages near the ends of the range, where few records
-pin the curves down. Random regression cannot yet be combined with `by`
-or `traits`.
-
-### Maternal genetic effects
-
-`maternal = TRUE` adds the genetic value of each record's dam for
-maternal performance, linked through the pedigree like the direct genetic
-effect. `compQG()` then reports `prop_maternal_logratio[a/b]`, the share
-of each log-ratio's variance due to maternal genetic effects, and counts
-it in the phenotypic variance. `simulate_comp(VM = ...)` simulates such
-data:
-
-```{r maternal, eval = FALSE}
-tp <- comp_params(c(neut = 0.5, lymph = 0.3, mono = 0.15, eos = 0.05))
-dat_m <- simulate_comp(ped, tp, VM = 0.5 * tp$VA)
-fit_m <- fit_comp_animal(dat_m, parts, ped, maternal = TRUE)
-```
-
-Leaving a real maternal effect out of the model pushes it into the direct
-heritability: in one simulation with maternal variance 60% of the direct
-genetic variance, h2 of a log-ratio was 0.55 without the maternal term and
-0.43 with it, against a truth of 0.36. The covariance between direct and
-maternal effects is set to zero, because MCMCglmm cannot estimate it for
-several traits at once. To separate maternal genetic from maternal
-environmental effects, also add a column of dam ids to `random`.
-
-## 7. Separate genetics for each sex
-
-With `by = "sex"`, each sex gets its own genetic matrix, residual matrix
-and mean, and the model estimates the genetic covariance between sexes
-from relatives of opposite sex. Our simulated data have no real sex
-differences, so this only shows the syntax:
-
-```{r by-sex}
-dat$sex <- sample(c("F", "M"), nrow(dat), replace = TRUE)
-fit_sex <- fit_comp_animal(dat, parts, ped, by = "sex",
-                           nitt = 3000, burnin = 1000, thin = 2)
-s_sex <- compQG(fit_sex, prop_method = "delta")
-s_sex[grepl("\\[neut/lymph\\]", s_sex$parameter), ]
-```
-
-`rG_F_M[a/b]` is the genetic correlation of log(a / b) between the sexes.
-A value near 1 means the log-ratio is genetically the same trait in both,
-which is the truth in these simulated data.
-These models need a lot of data: in simulations with 600 animals per sex,
-cross-sex correlations were pulled toward zero.
-
-With `by_genetic = "shared"`, the genetic matrix of each sex is a shared
-matrix plus a sex-specific one, and the cross-sex genetic covariance is
-the shared matrix. This assumes the cross-sex genetic correlations are
-positive, which suits most traits, and has fewer free parameters per
-matrix to estimate.
-
-In simulations with 600 animals per sex and a true cross-sex correlation
-of 0.66, `"full"` estimated 0.43 and `"shared"` 0.52. Keep the default,
-and try `"shared"` when the cross-sex correlation is your main question
-and you expect it to be positive.
-
-```{r by-shared, eval = FALSE}
-fit_comp_animal(dat, parts, ped, by = "sex", by_genetic = "shared")
-```
-
-## 8. An outside trait: does the composition share genetics with it?
-
-To ask whether a trait such as body mass index shares genetic variation
-with the composition, fit both together with `traits`. The genetic and
-residual matrices then cover the ilr coordinates and the trait jointly.
-Here `simulate_trait()` adds a trait with heritability 0.4, half of
-whose genetic variance comes from the genetic value of log(neut / lymph);
-the true values of every summary are attached:
-
-```{r trait-sim}
-dat <- simulate_trait(dat, ped, name = "bmi", h2 = 0.4, R2_genetic = 0.5,
-                      logratio = "neut/lymph", mean = 25, var = 4)
-round(attr(dat, "trait_truth")[1:4], 2)
-```
-
-```{r trait-fit}
-fit_bmi <- fit_comp_animal(dat, parts, ped, traits = "bmi",
-                           nitt = 3000, burnin = 1000, thin = 2)
-s_bmi <- compQG(fit_bmi, n_mc = 300, seed = 1)
-s_bmi[grepl("trait|R2_genetic", s_bmi$parameter), ]
-```
-
-The new rows are:
-
-| Name | Meaning |
+| Article | Read it when you want to |
 | --- | --- |
-| `h2_trait[bmi]` | Heritability of the trait |
-| `R2_genetic[bmi]` | Share of the trait's genetic variance explained by the composition's genetic values, all parts at once; basis-free |
-| `rG_prop_trait[bmi ~ part]` | Genetic correlation between the trait and that part's proportion |
-| `rG_logratio_trait[bmi ~ a/b]` | Genetic correlation between the trait and log(a / b); add your own log-ratios with `logratios =` |
-
-The proportion-scale correlations are what most readers expect, but they
-carry the unit sum: the genetic covariances of one trait with all the
-parts add up to zero, so if one part is positively correlated with the
-trait, another must be negative. The log-ratio correlations are free of
-that, and here pick out log(neut / lymph), the log-ratio the trait was
-built on. `R2_genetic` answers the overall question, "how much of the
-trait's genetic variance runs through the composition?", in one number.
-Missing trait values are allowed, and `covariates`, `by` and `random`
-work as before.
-
-Counts and binary or ordered traits are supported with `trait_family`,
-for example `traits = c("bmi", "n_infections", "diabetic")` with
-`trait_family = c("gaussian", "poisson", "threshold")`. Their
-heritabilities and correlations are on the latent scale (log scale for
-counts, liability scale for threshold traits). With the QGglmm package
-installed, `compQG(fit, observed = TRUE)` adds `h2_obs_trait[x]`, the
-heritability on the scale the trait was measured on (counts, or 0/1),
-and `mean_obs_trait[x]`, the expected count or the prevalence. Genetic
-correlations are the same on both scales, because each trait's genetic
-covariances are all multiplied by one factor. Ordered traits with more
-than two categories are skipped. These traits mix more slowly, so run
-longer chains.
-
-## 9. Choosing the ilr basis
-
-You never need to choose a basis. Every summary above is the same whatever
-basis is used. You can still supply one, including a basis from the
-`compositions` package:
-
-```{r basis}
-Psi <- comp_ilr_basis(4, parts = parts)
-round(Psi, 3)
-```
-
-Heritabilities of the individual ilr coordinates (`z1`, `z2`, ...) do depend
-on the basis, so `compQG` leaves them out by default. They are worth
-reporting when you choose the basis on purpose, so that each coordinate is
-a contrast you care about. A sequential binary partition does this. Each
-column splits a group of parts in two (`1` against `-1`, with `0` for parts
-not involved), and each split divides a group made by an earlier one:
-
-```{r sbp}
-partition <- cbind(
-  granulocyte_vs_rest = c(neut = 1, lymph = -1, mono = -1, eos = 1),
-  neut_vs_eos         = c(1, 0, 0, -1),
-  lymph_vs_mono       = c(0, 1, -1, 0))
-rownames(partition) <- parts
-Psi_sbp <- comp_sbp_basis(partition)
-attr(Psi_sbp, "contrasts")
-```
-
-Fit with that basis and ask for the coordinates with `coords = TRUE`. The
-extra rows, `h2_coord[...]` and `rG_coord[... ~ ...]`, are labelled by the
-contrast each balance represents; every other row is unchanged.
-
-```{r coords}
-fit_sbp <- fit_comp_animal(dat, parts, ped, basis = Psi_sbp,
-                           nitt = 3000, burnin = 1000, thin = 2)
-s_sbp <- compQG(fit_sbp, n_mc = 300, seed = 1, coords = TRUE)
-s_sbp[grepl("_coord", s_sbp$parameter), ]
-```
-
-With the default pivot basis, `coords = TRUE` gives a warning. There
-coordinate j contrasts part j with all the parts after it, so only the
-first coordinate (`neut / lymph+mono+eos`) does not depend on the order of
-`parts`; its heritability is that of the centred log-ratio of `neut`.
-
-## 10. A checklist for real data
-
-1. Check the parts: every part listed (including any remainder), and
-   zeros replaced with `replace_zeros()`. Refit with a few values of
-   `delta`, or with `method = "squeeze"`, to see whether conclusions for
-   rare parts depend on the choice.
-2. Fit with a long chain, for example `nitt = 203000, burnin = 3000,
-   thin = 200`. Use `scale_covariates = TRUE` for covariates such as
-   birth year, and `drop_incomplete = TRUE` once you have looked at what
-   would be dropped.
-3. Run `comp_diagnostics(fit, file = "out/fit1")` and `comp_gelman(fit)`,
-   and do not read any results until every check says `ok`.
-4. Report `compQG(fit)`, choosing the scale that matches the question:
-   log-ratios for genetic covariation free of the unit sum, proportions
-   for the traits as measured.
-5. Run `comp_prior_sensitivity(fit)`. Summaries it flags are driven
-   noticeably by the prior: report them with that caveat.
+| `vignette("compositional-primer")` | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
+| `vignette("reading-output")` | interpret every row of `compQG()`, the two scales, and the closure-free genetic correlations |
+| `vignette("custom-bases")` | choose your own balances and report their heritabilities |
+| `vignette("priors-convergence")` | choose a prior, check convergence and decide how long to run |
+| `vignette("model-extensions")` | add covariates, random effects, sexes and maternal effects |
+| `vignette("repeated-measures")` | analyse repeated records: repeatability, and random regression on age |
+| `vignette("outside-traits")` | relate the composition to another trait, including counts and binary traits |
+| `vignette("case-study")` | follow a realistic analysis of milk composition from start to finish |
+| `vignette("troubleshooting")` | fix an error or a warning |

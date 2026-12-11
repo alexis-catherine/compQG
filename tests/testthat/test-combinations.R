@@ -345,3 +345,104 @@ test_that("plot() works on a fit", {
   expect_s3_class(s, "compQG_summary")
   expect_gt(file.size(f), 1000)
 })
+
+test_that("maternal + repeated: one phantom dam per individual", {
+  skip_on_cran()
+  set.seed(50)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 60, n_sires = 6)
+  dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.2)))
+  dat <- dat[rep(seq_len(nrow(dat)), each = 3), ]
+  fit <- fit_comp_animal(dat, c("a", "b", "c"), ped, maternal = TRUE,
+                         repeated = TRUE, nitt = 300, burnin = 100, thin = 5,
+                         progress = FALSE)
+  # one phantom dam per founder, not one per record
+  expect_equal(fit$n_phantom_dams, sum(is.na(ped$dam)))
+})
+
+test_that("comp_gelman() chains start from dispersed values", {
+  skip_on_cran()
+  d <- small_data(51)
+  fit <- fit_comp_animal(d$dat, c("a", "b", "c"), d$ped,
+                         nitt = 400, burnin = 100, thin = 5, progress = FALSE)
+  set.seed(1)
+  s1 <- compQG:::dispersed_start(fit)
+  s2 <- compQG:::dispersed_start(fit)
+  expect_named(s1, c("G", "R"))
+  expect_false(isTRUE(all.equal(s1$G$G1, s2$G$G1)))
+  expect_true(all(eigen(s1$G$G1)$values > 0))
+  # fixed threshold residual stays at 1
+  dat <- simulate_trait(d$dat, d$ped, name = "sick", family = "threshold")
+  fit2 <- fit_comp_animal(dat, c("a", "b", "c"), d$ped, traits = "sick",
+                          trait_family = "threshold", nitt = 400,
+                          burnin = 100, thin = 5, progress = FALSE)
+  st <- compQG:::dispersed_start(fit2)
+  expect_equal(st$R$R1[3, 3], 1)
+  expect_true(all(eigen(st$R$R1)$values > 0))
+  g <- comp_gelman(fit2, chains = 2, cores = 1)
+  expect_s3_class(g, "comp_gelman")
+})
+
+test_that("comp_prior_check() and the three priors", {
+  skip_on_cran()
+  d <- small_data(52)
+  fits <- lapply(c("px", "iw", "px_wide"), function(p)
+    fit_comp_animal(d$dat, c("a", "b", "c"), d$ped, prior = p,
+                    nitt = 400, burnin = 100, thin = 5, progress = FALSE))
+  expect_equal(fits[[1]]$prior_spec$G$G1$nu, 3)
+  expect_equal(fits[[1]]$prior_spec$G$G1$alpha.V, diag(2))
+  expect_null(fits[[2]]$prior_spec$G$G1$alpha.V)
+  expect_equal(fits[[3]]$prior_spec$G$G1$alpha.V, diag(2) * 1000)
+  pcs <- lapply(fits, comp_prior_check, n_draws = 400)
+  med <- vapply(pcs, function(p)
+    p$table$prior_median[p$table$parameter == "h2_logratio[a/b]"], 1)
+  # the old default's implied prior sits near 1, the new one near the middle
+  expect_gt(med[3], 0.9)
+  expect_lt(abs(med[1] - 0.5), 0.2)
+  expect_output(print(pcs[[1]]), "width_ratio")
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f)
+  plot(pcs[[1]])
+  grDevices::dev.off()
+  expect_gt(file.size(f), 1000)
+})
+
+test_that("repeatability with repeated records", {
+  skip_on_cran()
+  set.seed(60)
+  ped <- simulate_pedigree(n_gen = 2, n_per_gen = 80, n_sires = 8)
+  tp <- comp_params(c(a = 0.5, b = 0.3, c = 0.2))
+  dat <- simulate_comp(ped, tp)
+  dat <- dat[rep(seq_len(nrow(dat)), each = 2), ]
+  fit <- fit_comp_animal(dat, c("a", "b", "c"), ped, repeated = TRUE,
+                         maternal = TRUE, nitt = 400, burnin = 100, thin = 5,
+                         progress = FALSE)
+  p <- suppressWarnings(comp_posterior(fit, prop_method = "delta",
+                                       coords = TRUE, n_draws = 5))
+  p <- as.matrix(p)
+  lr <- c("a/b", "a/c", "b/c")
+  # repeatability = h2 + permanent share + maternal share, draw by draw
+  for (l in lr) {
+    expect_equal(p[, paste0("rep_logratio[", l, "]")],
+                 p[, paste0("h2_logratio[", l, "]")] +
+                   p[, paste0("prop_permanent_logratio[", l, "]")] +
+                   p[, paste0("prop_maternal_logratio[", l, "]")])
+  }
+  expect_true(all(p[, paste0("rep_prop[", c("a", "b", "c"), "]")] >=
+                    p[, paste0("h2_prop[", c("a", "b", "c"), "]")] - 1e-12))
+  expect_equal(sum(startsWith(colnames(p), "rep_coord[")), 2)
+  s <- compQG(fit, prop_method = "delta")
+  expect_output(print(s), "Repeatability")
+  # no rows without repeated records
+  d <- small_data(61)
+  fit1 <- fit_comp_animal(d$dat, c("a", "b", "c"), d$ped, nitt = 300,
+                          burnin = 100, thin = 5, progress = FALSE)
+  expect_false(any(grepl("^rep_", compQG(fit1, prop_method = "delta")$parameter)))
+  # random regression: repeatability at each age
+  dat$age <- sample(0:4, nrow(dat), TRUE)
+  fit_rr <- fit_comp_animal(dat, c("a", "b", "c"), ped, age = "age",
+                            repeated = TRUE, nitt = 300, burnin = 100,
+                            thin = 5, progress = FALSE)
+  s_rr <- compQG(fit_rr, prop_method = "delta", ages = c(0, 4))
+  expect_true(all(c("age=0:rep_logratio[a/b]", "age=4:rep_prop[c]") %in%
+                    s_rr$parameter))
+})

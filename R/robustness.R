@@ -1,22 +1,16 @@
-#' Refit a model with changed settings (internal)
+#' Refit a model with changed settings
 #'
 #' Uses the inputs stored in a `comp_animal` fit. Progress bars are off,
 #' since refits often run in parallel.
 #' @noRd
 refit <- function(fit, ...) {
-  if (!inherits(fit, "comp_animal")) {
-    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
-  }
-  if (is.null(fit$inputs)) {
-    stop("This fit does not store its inputs (it was made with an older ",
-         "version of compQG). Refit it with fit_comp_animal() first.",
-         call. = FALSE)
-  }
+  check_fit(fit)
+  if (is.null(fit$inputs)) stop("`fit` has no stored inputs.", call. = FALSE)
   args <- utils::modifyList(fit$inputs, list(..., progress = FALSE))
   suppressMessages(do.call(fit_comp_animal, args))
 }
 
-# Run `f(i)` for i in seq_len(n), in parallel where possible (internal).
+# Run `f(i)` for i in seq_len(n), in parallel where possible.
 # Forking is not available on Windows, so there it runs one at a time.
 run_parallel <- function(n, f, cores) {
   if (cores > 1 && .Platform$OS.type != "windows") {
@@ -24,7 +18,7 @@ run_parallel <- function(n, f, cores) {
                               mc.set.seed = FALSE)
     failed <- vapply(out, inherits, logical(1), "try-error")
     if (any(failed)) {
-      stop("A refit failed: ", conditionMessage(attr(out[[which(failed)[1]]],
+      stop("A parallel job failed: ", conditionMessage(attr(out[[which(failed)[1]]],
                                                      "condition")),
            call. = FALSE)
     }
@@ -36,26 +30,22 @@ run_parallel <- function(n, f, cores) {
 
 #' Prior sensitivity: refit with the other prior and compare
 #'
-#' Refits the model with the other prior (`"iw"` if the fit used `"px"`,
-#' and the other way round), summarises both with [compQG()], and lists
-#' every summary side by side. Summaries that move by more than a quarter
-#' of the width of their credible interval are flagged: those are driven
-#' noticeably by the prior, so report them with care or run longer chains
-#' and gather more data.
-#'
-#' The refit uses exactly the same data and settings, stored in the fit.
-#' It takes as long as the original fit.
+#' Refits the model with another prior (`"iw"` if the fit used `"px"`,
+#' otherwise `"px"`) and compares every [compQG()] summary. Summaries whose
+#' median moves by more than `shift_max` of their interval width are
+#' flagged. [comp_prior_check()] compares prior and posterior instead.
 #'
 #' @param fit A `comp_animal` fit.
 #' @param shift_max Flag summaries whose posterior median moves by more than
 #'   this fraction of the width of the original credible interval.
-#' @param seed Seed for the refit's chain and for the Monte Carlo summaries
-#'   of both fits, so the comparison is reproducible.
 #' @param ... Passed to [compQG()] for both fits, for example `n_mc`,
 #'   `coords` or `logratios`.
 #' @return An object of class `comp_prior_sensitivity`: a list with the
 #'   comparison table (`table`), the `refit`, and the two [compQG()]
 #'   summaries. Printing it shows the flagged summaries first.
+#' @seealso `vignette("priors-convergence")`.
+#' @family convergence and prior checks
+#' @inheritParams comp_posterior
 #' @export
 #' @examples
 #' \donttest{
@@ -66,10 +56,10 @@ run_parallel <- function(n, f, cores) {
 #'                        pedigree = ped, nitt = 3000, burnin = 1000, thin = 2)
 #' comp_prior_sensitivity(fit, n_mc = 200)
 #' }
-comp_prior_sensitivity <- function(fit, shift_max = 0.25, seed = 1, ...) {
-  if (!inherits(fit, "comp_animal")) {
-    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
-  }
+comp_prior_sensitivity <- function(fit, shift_max = 0.25, seed = NULL,
+                                   ...) {
+  check_fit(fit)
+  seed <- pick_seed(seed)
   old_prior <- fit$inputs$prior %||% "px"
   new_prior <- if (old_prior == "px") "iw" else "px"
   other <- withr::with_seed(seed, refit(fit, prior = new_prior))
@@ -88,7 +78,8 @@ comp_prior_sensitivity <- function(fit, shift_max = 0.25, seed = 1, ...) {
                        paste0(new_prior, c("", "_lower", "_upper")))
   tab$flag <- !is.na(tab$shift_rel) & abs(tab$shift_rel) > shift_max
   out <- list(table = tab, refit = other, summaries = list(a, b),
-              priors = c(old_prior, new_prior), shift_max = shift_max)
+              priors = c(old_prior, new_prior), shift_max = shift_max,
+              seed = seed)
   names(out$summaries) <- out$priors
   class(out) <- "comp_prior_sensitivity"
   out
@@ -99,10 +90,8 @@ print.comp_prior_sensitivity <- function(x, digits = 3, ...) {
   tab <- x$table
   cat("Prior sensitivity: ", x$priors[1], " (fitted) against ", x$priors[2],
       " (refit)\n", sep = "")
-  msg <- paste0(sum(tab$flag), " of ", nrow(tab), " summaries move by more ",
-                "than ", x$shift_max, " of their ", x$priors[1],
-                " credible interval width.")
-  cat(strwrap(msg, width = getOption("width", 80)), sep = "\n")
+  cat(sum(tab$flag), " of ", nrow(tab), " summaries move by more than ",
+      x$shift_max, " of their interval width.\n", sep = "")
   show <- tab[, c("parameter", x$priors[1], x$priors[2], "shift", "shift_rel")]
   if (any(tab$flag)) {
     cat("\nFlagged (largest moves first):\n")
@@ -110,36 +99,42 @@ print.comp_prior_sensitivity <- function(x, digits = 3, ...) {
     print.data.frame(f[order(-abs(f$shift_rel)), ], digits = digits,
                      row.names = FALSE)
   }
-  cat("\nAll summaries: see x$table.\n")
+  cat("\nSeed: ", x$seed, "\n", sep = "")
   invisible(x)
 }
 
 #' Gelman-Rubin convergence check with several chains
 #'
-#' Runs extra chains of the same model from different random seeds (in
-#' parallel where possible), then computes the Gelman-Rubin potential scale
-#' reduction factor (PSRF, often called R-hat) for the fixed effects and
-#' variance components of the MCMCglmm model, and for every [compQG()]
-#' summary. Values near 1 mean the chains agree; above `rhat_max` they do
-#' not, and the chains need to be longer.
+#' Runs extra chains of the model from dispersed starting values and
+#' computes the Gelman-Rubin statistic (R-hat) for the model parameters and
+#' every [compQG()] summary (Gelman and Rubin 1992).
 #'
-#' The chains are also pooled into one fit, which you can pass to
-#' [compQG()] or [comp_diagnostics()] like any other: more draws give
-#' tighter Monte Carlo error.
+#' Each extra chain starts from the first chain's posterior mean
+#' covariance matrices, with variances scaled by a random factor between
+#' `1 / disperse` and `disperse` and correlations moved halfway toward a
+#' random matrix. The chains are pooled into one fit, `pooled`, which
+#' [compQG()] and [comp_diagnostics()] accept; they treat each chain
+#' separately where it matters. Chains run in forked processes, so one at
+#' a time on Windows.
 #'
-#' Parallel chains use forked processes, which are not available on
-#' Windows; there the chains run one after another.
+#' @references
+#' Gelman A, Rubin DB (1992). Inference from iterative simulation using
+#' multiple sequences. Statistical Science 7:457-472.
+#' \doi{10.1214/ss/1177011136}
 #'
 #' @param fit A `comp_animal` fit. It counts as the first chain.
 #' @param chains Total number of chains, including `fit`.
-#' @param cores Number of chains to run at once.
-#' @param rhat_max PSRF values above this are flagged. 1.1 is the classic
-#'   threshold; 1.01 is stricter.
-#' @param seed Seed for the extra chains.
+#' @param cores Number of chains to run at once. Defaults to the
+#'   `mc.cores` option, or 2 if that is not set.
+#' @param rhat_max R-hat values above this are flagged.
+#' @param disperse Spread of the starting variances of the extra chains.
 #' @return An object of class `comp_gelman`: a list with `psrf` (a data
 #'   frame of point estimates and upper confidence limits for every
 #'   parameter, by `level`: `"model"` or `"summary"`), the `verdict`, the
 #'   `fits` (one per chain), and `pooled`, a fit with every chain's draws.
+#' @seealso `vignette("priors-convergence")`.
+#' @family convergence and prior checks
+#' @inheritParams comp_posterior
 #' @export
 #' @examples
 #' \donttest{
@@ -153,18 +148,19 @@ print.comp_prior_sensitivity <- function(x, digits = 3, ...) {
 #' compQG(g$pooled, n_mc = 200)
 #' }
 comp_gelman <- function(fit, chains = 4,
-                        cores = min(chains - 1, parallel::detectCores()),
-                        rhat_max = 1.1, seed = 1) {
-  if (!inherits(fit, "comp_animal")) {
-    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
-  }
+                        cores = getOption("mc.cores", 2L),
+                        rhat_max = 1.1, seed = NULL, disperse = 5) {
+  check_fit(fit)
   if (chains < 2) stop("`chains` must be at least 2.", call. = FALSE)
+  seed <- pick_seed(seed)
   seeds <- withr::with_seed(seed, sample.int(.Machine$integer.max, chains - 1))
+  starts <- withr::with_seed(seed, lapply(seq_len(chains - 1), function(i)
+    dispersed_start(fit, disperse)))
   # with_preserve_seed() leaves the session's random numbers untouched.
   extra <- withr::with_preserve_seed(run_parallel(chains - 1, function(i) {
     set.seed(seeds[i])
-    refit(fit)
-  }, cores = max(1, cores)))
+    refit(fit, start = starts[[i]])
+  }, cores = max(1, min(chains - 1, cores), na.rm = TRUE)))
   fits <- c(list(fit), extra)
 
   # Model level: Sol and the variance components that move.
@@ -206,26 +202,101 @@ comp_gelman <- function(fit, chains = 4,
   pooled$model$VCV <- coda::mcmc(do.call(rbind, lapply(fits, function(f)
     as.matrix(f$model$VCV))))
   pooled$chains <- chains
+  pooled$chain_lengths <- vapply(fits, function(f) nrow(f$model$VCV),
+                                 numeric(1))
 
   out <- list(psrf = psrf, verdict = verdict, fits = fits, pooled = pooled,
-              chains = chains, rhat_max = rhat_max)
+              chains = chains, rhat_max = rhat_max, seed = seed)
   class(out) <- "comp_gelman"
   out
 }
 
 #' @export
 print.comp_gelman <- function(x, digits = 3, ...) {
-  cat("Gelman-Rubin check with ", x$chains, " chains\n\n", sep = "")
+  cat("Gelman-Rubin check with ", x$chains, " chains (seed ", x$seed,
+      ")\n\n", sep = "")
   print.data.frame(x$verdict, row.names = FALSE, right = FALSE)
   if (any(x$psrf$flag)) {
     cat("\nAbove ", x$rhat_max, " (largest first):\n", sep = "")
     f <- x$psrf[x$psrf$flag, c("level", "parameter", "psrf", "upper")]
     print.data.frame(utils::head(f[order(-f$psrf), ], 20), digits = digits,
                      row.names = FALSE)
-    cat("\nThe chains disagree: run them longer before using the results.\n")
   } else {
-    cat("\nAll chains agree. `x$pooled` holds every chain's draws; pass it",
-        "to compQG().\n")
+    cat("\nAll chains agree.\n")
   }
   invisible(x)
+}
+
+# Starting values for an extra chain: posterior mean G and R matrices with
+# variances and correlations perturbed. Fixed blocks keep their values.
+dispersed_start <- function(fit, disperse = 5) {
+  model <- fit$model
+  mean_model <- list(VCV = matrix(colMeans(model$VCV), 1))
+  V <- draw_covariances(mean_model, 1, fit$dims, fit$structures)
+  is_r <- startsWith(names(V), "units")
+  spec <- fit$prior_spec
+  r_specs <- if (!is.null(spec$R$V)) list(spec$R) else spec$R
+  shake <- function(M, idv = FALSE) {
+    d <- nrow(M)
+    f <- exp(stats::runif(d, -log(disperse), log(disperse)))
+    if (idv) return(matrix(M[1, 1] * f[1], 1, 1))
+    sd <- sqrt(diag(M) * f)
+    R0 <- stats::cov2cor(MCMCglmm::rIW(diag(d), d + 1, n = 1) |>
+                           matrix(d, d))
+    C <- 0.5 * stats::cov2cor(M) + 0.5 * R0
+    out <- C * outer(sd, sd)
+    (out + t(out)) / 2
+  }
+  G <- lapply(names(V)[!is_r], function(nm)
+    shake(V[[nm]], identical(fit$structures[[nm]], "idv")))
+  names(G) <- paste0("G", seq_along(G))
+  R <- lapply(seq_along(which(is_r)), function(j) {
+    M <- shake(V[[which(is_r)[j]]])
+    fix <- r_specs[[j]]$fix
+    if (!is.null(fix)) M <- fix_block(M, r_specs[[j]]$V, fix)
+    M
+  })
+  names(R) <- paste0("R", seq_along(R))
+  list(G = G, R = R)
+}
+
+# Rescale a covariance matrix so that its block from index `fix` on equals
+# that block of `V`, keeping it positive definite.
+fix_block <- function(M, V, fix) {
+  d <- nrow(M)
+  b <- fix:d
+  e <- eigen(M[b, b, drop = FALSE], symmetric = TRUE)
+  inv_sqrt <- e$vectors %*% diag(1 / sqrt(e$values), length(b)) %*%
+    t(e$vectors)
+  ev <- eigen(V[b, b, drop = FALSE], symmetric = TRUE)
+  v_sqrt <- ev$vectors %*% diag(sqrt(ev$values), length(b)) %*% t(ev$vectors)
+  Tm <- diag(d)
+  Tm[b, b] <- v_sqrt %*% inv_sqrt
+  out <- Tm %*% M %*% t(Tm)
+  out[b, b] <- V[b, b]
+  (out + t(out)) / 2
+}
+
+# Split the rows of a pooled draws matrix back into its chains.
+# Returns an mcmc.list, or a single mcmc object when `lengths` is NULL,
+# does not match the number of rows, or gives chains of different lengths
+# (which coda's mcmc.list cannot hold).
+split_chains <- function(x, lengths = NULL) {
+  x <- as.matrix(x)
+  if (is.null(lengths) || length(lengths) < 2 || sum(lengths) != nrow(x) ||
+      length(unique(lengths)) > 1) {
+    return(coda::mcmc(x))
+  }
+  chain <- rep(seq_along(lengths), lengths)
+  coda::mcmc.list(lapply(seq_along(lengths), function(i)
+    coda::mcmc(x[chain == i, , drop = FALSE])))
+}
+
+# A seed to use: `seed` itself, or one drawn at random without changing the
+# session's random number stream.
+pick_seed <- function(seed = NULL) {
+  if (is.null(seed)) {
+    seed <- withr::with_preserve_seed(sample.int(.Machine$integer.max, 1))
+  }
+  seed
 }

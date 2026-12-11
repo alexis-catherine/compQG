@@ -1,0 +1,283 @@
+---
+title: "Reading the output"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Reading the output}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from reading-output.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`compQG()` turns a fitted model into heritabilities, genetic correlations
+and variance shares of the parts and their log-ratios. This article goes
+through every kind of row it can print, what each one estimates, and how
+to get the numbers into your own tables and figures.
+
+```{r setup}
+library(compQG)
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
+truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                     h2 = 0.3, structure = "pleio")
+dat <- simulate_comp(ped, truth)
+dat$age <- round(runif(nrow(dat), 1, 8), 1)
+parts <- c("neut", "lymph", "mono", "eos")
+
+fit <- fit_comp_animal(dat, parts, ped, covariates = "age",
+                       nitt = 23000, burnin = 3000, thin = 20)
+s <- compQG(fit, seed = 1)
+```
+
+## 1. Two outputs, two purposes
+
+* `summary(fit)` is MCMCglmm's own summary on the ilr coordinate scale:
+  DIC, the G and R matrices of the coordinates `z1`, `z2`, ..., and the
+  fixed effects with pMCMC. Use it to check the fit (convergence, effective
+  sample sizes, the size and sign of fixed effects). Its variance
+  components depend on the basis.
+* `compQG(fit)` gives the results about the parts. Nothing in it depends on
+  the basis unless you ask for coordinate rows with `coords = TRUE`.
+
+```{r mcmc-summary}
+summary(fit)
+```
+
+The coordinate key at the end of `summary(fit)` says what each `z` is:
+`z1 = neut / lymph+mono+eos` compares neutrophils with the geometric mean
+of the other three.
+
+## 2. The compQG() table
+
+```{r compqg}
+s
+```
+
+Every row gives the posterior median (`estimate`), the 95% highest
+posterior density interval (`lower`, `upper`; change it with `prob =`) and
+the effective sample size (`ess`). The table is a data frame, so filter it
+like any other:
+
+```{r filter}
+s[grepl("^h2_prop", s$parameter), ]
+```
+
+### Every row, by section
+
+| Row | Meaning | Scale |
+| --- | --- | --- |
+| `h2_min`, `h2_max` | Least and most heritable log-contrast. Every log-ratio of parts or groups of parts lies between them. Read them as a range. | log-ratio |
+| `gmax_share` | Share of the genetic variance along the leading genetic axis | log-ratio |
+| `gmax[part]` | Loadings of that axis on each part's centred log-ratio. Parts with the same sign shift together genetically, relative to the rest. | clr |
+| `h2_logratio[a/b]` | Heritability of log(a / b) | log-ratio |
+| `h2_total_logratio[a/b]` | With `maternal = TRUE`: total heritability, (V_A + 0.5 V_M) / V_P | log-ratio |
+| `VA_logratio[a/b]` | Additive genetic variance of log(a / b). A log-ratio is on the log scale, so this is already mean-standardised: an evolvability (Houle 1992). With `age`, one per age | log-ratio |
+| `prop_<effect>_logratio[a/b]` | With `random`, `repeated` or `maternal`: share of each log-ratio's variance due to that effect | log-ratio |
+| `R2_fixed_logratio[a/b]` | With `covariates`: share of each log-ratio's variance explained by them | log-ratio |
+| `h2_prop[part]` | Heritability of the part's proportion | proportion |
+| `CVA_prop[part]` | Coefficient of additive genetic variation of the part's proportion, 100 sqrt(V_A) / mean, in percent | proportion |
+| `rG_prop[a/b]` | Genetic correlation between two proportions, including the part forced by the unit sum | proportion |
+| `rG_logratio[a/c ~ b/c]` | With `logratios =`: genetic correlation between two log-ratios you named | log-ratio |
+| `h2_coord[...]`, `rG_coord[... ~ ...]` | With `coords = TRUE`: heritability of each ilr coordinate and their genetic correlations (basis-dependent) | coordinate |
+| `F:...`, `rG_F_M[a/b]` | With `by`: each summary per group, and genetic correlation of each log-ratio between groups | as above |
+| `age=t:...`, `rG_age=a_age=b[a/b]` | With `age`: each summary at age t, and the genetic correlation of a log-ratio between two ages | as above |
+| `h2_trait[x]`, `R2_genetic[x]`, `rG_prop_trait[x ~ part]`, `rG_logratio_trait[x ~ a/b]`, `rG_traits[x ~ y]` | With `traits`: see `vignette("outside-traits")` | latent |
+| `h2_obs_trait[x]`, `mean_obs_trait[x]` | With `observed = TRUE`: outside traits on the measured scale | observed |
+
+## 3. Log-ratio and proportion scales
+
+Both scales describe real traits; they are different traits.
+
+`h2_logratio[a/b]` is the heritability of the balance between a and b.
+It is free of the unit sum, the same in every study that measured a and
+b whatever else was measured, and what the model estimates directly.
+`h2_prop[part]` is the heritability of the part's share of the total as
+measured, which is what a breeder selecting on fat percentage would use.
+
+They can disagree, most of all for rare parts. A part that makes up 5% of
+the total has little room to vary in absolute terms, so its proportion
+can have low heritability even when every log-ratio involving it is
+heritable. Here `eos` is the rare part:
+
+```{r scales}
+s[grepl("eos", s$parameter) & grepl("^h2_", s$parameter), ]
+```
+
+Report the scale that matches your biological question, and say which it
+is.
+
+### How the proportion scale is computed
+
+For every posterior draw, `compQG()` pushes the genetic and residual
+distributions of the ilr coordinates through the inverse transform, using
+Monte Carlo integration with `n_mc` draws (default 5,000). That is why
+these rows print the seed: pass `seed =` to reproduce them exactly. The
+faster `prop_method = "delta"` uses a first-order approximation, which
+can be far off for rare parts; keep `"exact"` for results you report.
+
+You can run the same map yourself with `comp_to_proportion()`, for
+example at the posterior mean. MCMCglmm stores each covariance matrix
+column by column in `fit$model$VCV`, first the k x k genetic matrix and
+then the residual matrix, with k = D - 1 coordinates:
+
+```{r manual}
+k <- ncol(fit$basis)
+V <- colMeans(fit$model$VCV)
+VA <- matrix(V[seq_len(k^2)], k, k)
+VR <- matrix(V[k^2 + seq_len(k^2)], k, k)
+mu <- colMeans(fit$model$Sol[, seq_len(k)])
+set.seed(3)
+round(comp_to_proportion(mu, VA, VR, fit$basis)$h2, 3)
+```
+
+That is one plug-in value per part, at the intercept rather than averaged
+over records. `compQG()` applies the map to every draw and averages over
+the fixed-effect predictions of the records, which is what gives its
+intervals. With extra random effects, `by` or outside traits, the layout
+of `VCV` changes; use `fit$components` and `fit$dims` to find each block,
+or let `compQG()` do it.
+
+## 4. Genetic correlations and closure
+
+`rG_prop[a/b]` is the genetic correlation between the two proportions as
+measured. Part of it is forced: across all parts, the genetic covariances
+of one part with the others sum to minus its own genetic variance, so some
+correlations must be negative even if the underlying amounts share no
+genes at all. In this simulation, neutrophils and lymphocytes together are
+80% of the total, so their proportions are almost perfectly negatively
+correlated (`rG_prop[neut/lymph]` near -0.9) for that reason alone.
+
+A genetic correlation between two single parts that is free of closure
+cannot be estimated from relative data. What can be estimated is the
+genetic correlation between log-ratios, for example each cell type against
+a common reference. Name them with `logratios`; `+` forms the geometric
+mean of a group:
+
+```{r logratios}
+s_lr <- compQG(fit, seed = 1,
+               logratios = c("neut/lymph", "mono/lymph", "eos/lymph",
+                             "neut+mono+eos/lymph"))
+s_lr[grepl("^rG_logratio|^h2_logratio\\[neut\\+", s_lr$parameter), ]
+```
+
+`rG_logratio[neut/lymph ~ mono/lymph]` is positive when genes that raise
+neutrophils relative to lymphocytes also raise monocytes relative to
+lymphocytes. Because both share the denominator, part of it reflects
+genetic variance in the reference part itself, so choose the reference
+with care, or use balances (`vignette("custom-bases")`).
+
+Log-ratios already among the pairwise `h2_logratio` rows are not repeated.
+
+## 5. Covariates and the fixed-effect share
+
+By default heritabilities are conditional on the fixed effects:
+variance explained by covariates is left out of the phenotypic variance,
+as in a standard animal model. A model with covariates also reports
+`R2_fixed_logratio[a/b]`, the share of each log-ratio's variance explained
+by the covariates (a marginal R-squared, Nakagawa and Schielzeth 2013).
+The first lines of the printed table say how much that matters:
+
+```{r fixed-share}
+s[grepl("^R2_fixed", s$parameter), ]
+```
+
+To count fixed-effect variance in the phenotypic variance instead, use
+`fixed_variance = "include"`. Each log-ratio heritability then drops by
+exactly the factor (1 - R2_fixed):
+
+```{r fixed-variance}
+s_in <- compQG(fit, seed = 1, fixed_variance = "include")
+lr <- grepl("^h2_logratio", s$parameter)
+data.frame(parameter = s$parameter[lr],
+           conditional = round(s$estimate[lr], 3),
+           including_age = round(s_in$estimate[lr], 3))
+```
+
+Age has no real effect in these data, so the two agree. With a strong
+covariate, such as days in milk for milk composition, they can differ a
+lot; say which one you report. With `by`, the variance between group means
+is never included, because each group is summarised separately.
+
+## 6. Effective sample sizes and intervals
+
+The `ess` column is the effective sample size of each summary's posterior
+draws. Summaries are non-linear functions of the variance components, so
+their ESS can be well below that of any single component: `h2_min` and
+`gmax_share` usually mix most slowly. `compQG()` warns when any ESS is
+below 400. Small ESS make the interval ends unstable; run longer and
+thin more (see `vignette("priors-convergence")`).
+
+Intervals are highest posterior density (HPD) intervals. For bounded
+summaries near a bound, such as a heritability near 0, the HPD interval
+includes the bound where an equal-tailed interval would not.
+
+## 7. Plots
+
+`plot()` draws forest plots, one panel per section. Pick panels with
+`sections`, using the section names: `"range"`, `"gmax"`, `"logratio"`,
+`"total"`, `"other"`, `"fixed"`, `"h2_prop"`, `"rG_prop"`, `"cross"`,
+`"trait_h2"`, `"trait_lr"` and so on.
+
+```{r plot-forest, fig.width = 7, fig.height = 6}
+plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
+```
+
+`type = "gmax"` draws the loadings of the leading genetic axis:
+
+```{r plot-gmax, fig.width = 5, fig.height = 3.5}
+plot(s, type = "gmax")
+```
+
+`type = "partition"` stacks each log-ratio's variance into genetic,
+other random effects, fixed effects (with `fixed_variance = "include"`) and
+residual:
+
+```{r plot-partition, fig.width = 7, fig.height = 4}
+plot(s_in, type = "partition")
+```
+
+`type = "age"` draws summaries against age for random regression models
+(`vignette("repeated-measures")`). `plot(fit)` runs `compQG()` first and
+passes its arguments, such as `seed`, through; `plot(fit, type = "trace")`
+draws MCMC traces. Colours come from the Okabe-Ito palette, which stays
+readable with colour blindness.
+
+## 8. Tidy output and the full posterior
+
+For ggplot2 or your own tables, `generics::tidy()` (or `broom::tidy()`)
+returns one row per summary with `term`, `estimate`, `conf.low`,
+`conf.high`, `ess`, `section` and, in a `by` model, `group`:
+
+```{r tidy}
+head(generics::tidy(s))
+```
+
+`comp_posterior()` returns every posterior draw of every summary as a
+`coda::mcmc` object, for posterior probabilities, differences between
+summaries, or custom intervals:
+
+```{r posterior}
+post <- comp_posterior(fit, seed = 1, n_draws = 500)
+dim(post)
+# Posterior probability that log(neut/lymph) is more heritable than
+# log(mono/eos):
+mean(post[, "h2_logratio[neut/lymph]"] > post[, "h2_logratio[mono/eos]"])
+```
+
+`n_draws` uses a subset of the draws, evenly spaced, which is handy for
+quick looks; `cores` spreads the work over several processes without
+changing the result.
+
+## References
+
+* Houle D (1992). Comparing evolvability and variability of quantitative
+  traits. *Genetics* 130: 195-204.
+* Nakagawa S, Schielzeth H (2013). A general and simple method for
+  obtaining R² from generalized linear mixed-effects models. *Methods in
+  Ecology and Evolution* 4:133-142.
+  [doi:10.1111/j.2041-210x.2012.00261.x](https://doi.org/10.1111/j.2041-210x.2012.00261.x)

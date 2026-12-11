@@ -7,7 +7,7 @@
 fit_comp_animal(
   data,
   parts,
-  pedigree,
+  pedigree = NULL,
   id = "animal",
   covariates = NULL,
   random = NULL,
@@ -17,6 +17,8 @@ fit_comp_animal(
   age = NULL,
   age_order = 1,
   age_breaks = NULL,
+  age_bin = NULL,
+  age_mean_order = NULL,
   basis = NULL,
   traits = NULL,
   trait_family = "gaussian",
@@ -24,8 +26,10 @@ fit_comp_animal(
   scale_covariates = FALSE,
   by_genetic = c("full", "shared"),
   random_structure = c("us", "idv"),
+  threshold_prior = c("probit", "same"),
   prune = FALSE,
-  prior = c("px", "iw"),
+  relmat = NULL,
+  prior = c("px", "iw", "px_wide"),
   nitt = 13000,
   burnin = 3000,
   thin = 10,
@@ -37,206 +41,164 @@ fit_comp_animal(
 \arguments{
 \item{data}{Data frame with one row per record.}
 
-\item{parts}{Names of the columns of \code{data} holding the composition
-(proportions, percentages or counts). Each row is rescaled to sum to 1,
-so totals may differ between individuals; a warning reports the range
-of the row sums when that changes anything. Rows that all sum to 100
-are taken as percentages, with a message instead. List every part,
-including any remainder (such as water in milk), since a missing part
-changes every log-ratio. Zeros are an error; see \code{\link[=replace_zeros]{replace_zeros()}}.}
+\item{parts}{Columns of \code{data} holding the composition (proportions,
+percentages or counts). Rows are rescaled to sum to 1, with a warning
+giving the range of row sums. List every part, including any
+remainder such as water in milk. Zeros are an error; see
+\code{\link[=comp_replace_zeros]{comp_replace_zeros()}}.}
 
 \item{pedigree}{Data frame of id, dam and sire. Columns named \code{dam} and
-\code{sire} (in any case) are found by name, with the first other column
-as the id; otherwise the first three columns are taken as id, dam,
-sire. Parent codes \code{0}, \code{""} and \code{NA} mean unknown. Parents that are
-not listed as individuals are added as founders, and the pedigree is
-sorted so parents come before offspring.}
+\code{sire} are found by name; otherwise the first three columns are used.
+Unknown parents are \code{0}, \code{""} or \code{NA}. Missing founders are added and
+the pedigree is sorted. Leave \code{NULL} when you give \code{relmat}.}
 
-\item{id}{Name of the column of \code{data} holding individual ids, which
-must match the pedigree ids.}
+\item{id}{Column of \code{data} holding the individual ids.}
 
-\item{covariates}{Optional names of columns of \code{data} to include as
-fixed effects, each with a separate coefficient per ilr coordinate.
-Numeric covariates are used as they are unless \code{scale_covariates = TRUE}.}
+\item{covariates}{Columns of \code{data} to fit as fixed effects, with one
+coefficient per ilr coordinate.}
 
-\item{random}{Optional names of columns of \code{data} to include as extra
-random effects, each with its own unstructured covariance matrix.}
+\item{random}{Columns of \code{data} to fit as extra random effects (batch,
+cage, litter, dam). They are not linked to the pedigree.}
 
-\item{by}{Optional name of a column of \code{data} (usually sex) that splits
-the records into groups with their own genetic and residual matrices.
-The additive genetic matrix becomes \code{us(trait:by)}, so it holds a full
-genetic matrix for each group plus the genetic covariances between
-groups, which relatives of different groups make estimable. Each group
-gets its own residual matrix, with no residual covariance between
-groups, since a record belongs to one group only. Each group also gets
-its own mean. Extra random effects stay shared across groups.}
+\item{by}{Column of \code{data}, usually sex, splitting records into groups
+with their own genetic and residual matrices and means. The genetic
+covariances between groups are estimated too.}
 
-\item{repeated}{Set to \code{TRUE} when individuals have more than one
-record. This adds a permanent-environment effect for each individual
-(reported as \code{permanent}), which keeps repeated records from being
-treated as independent.}
+\item{repeated}{If \code{TRUE}, add a permanent-environment effect
+(\code{permanent}) for individuals with several records, and report
+repeatabilities.}
 
-\item{maternal}{If \code{TRUE}, add a maternal genetic effect: each record
-gets the genetic value of its dam (taken from \code{pedigree}) for maternal
-performance, with covariances between relatives from the pedigree.
-It is reported as \code{maternal}, so the summaries gain
-\code{prop_maternal_logratio[a/b]}, the share of each log-ratio's variance
-due to maternal genetic effects (m2), and that variance is counted in
-the phenotypic variance. Records whose dam is unknown get a separate,
-unrelated dam each. The covariance between direct and maternal
-genetic effects is assumed to be zero: MCMCglmm cannot estimate it for
-several traits at once. To separate maternal genetic from maternal
-environmental effects, also pass a column of dam ids in \code{random}, so
-that dams with several offspring share an environmental effect.}
+\item{maternal}{If \code{TRUE}, add a maternal genetic effect (\code{maternal})
+linked through the dams in \code{pedigree}. The direct-maternal covariance
+is fixed at zero. Unknown dams become unrelated founders, one per
+individual.}
 
-\item{age}{Optional name of a numeric column (such as age or days in
-milk) for a random regression model of repeated records. The genetic
-values, and with \code{repeated = TRUE} the permanent-environment values,
-of each ilr coordinate then follow a curve in \code{age}: a Legendre
-polynomial of degree \code{age_order} (Kirkpatrick et al. 1990), and the
-mean curve gets the same polynomial as fixed effects. \code{\link[=compQG]{compQG()}}
-reports every summary at chosen ages, and \code{plot(type = "age")} draws
-them against age. Not yet available with \code{by} or \code{traits}.}
+\item{age}{Numeric column (age, days in milk) for a random regression
+model: genetic and, with \code{repeated = TRUE}, permanent-environment
+values follow Legendre polynomials in \code{age} (Kirkpatrick et al.
+1990). Not yet available with \code{by} or \code{traits}.}
 
-\item{age_order}{Degree of the Legendre polynomial: 1 (default) for
-straight lines, 2 for curves. Each degree adds \code{D - 1} coefficients
-per individual, so the genetic matrix has \code{(D - 1) * (age_order + 1)}
-rows: keep it low.}
+\item{age_order}{Degree of the polynomial: 1 (lines), 2 or 3 (curves),
+or 0 (no change with age). Give two values, such as \code{c(2, 1)}, for
+different genetic and permanent-environment degrees.}
 
-\item{age_breaks}{Optional break points that split \code{age} into classes,
-each with its own residual matrix, such as \code{c(1, 3, 5)} for classes
-below 1, 1 to 3, 3 to 5, and 5 and above. Default: one residual matrix.
-Residual variance that changes with age but is forced to be equal
-inflates the genetic variance where the residual is truly largest.}
+\item{age_breaks}{Break points splitting \code{age} into classes with their
+own residual matrices, such as \code{c(1, 3, 5)}. Default: one residual
+matrix.}
 
-\item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} or \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}. If
-its rows are named after the parts, they are matched to \code{parts} by
-name; otherwise they are taken in the order of \code{parts}. Defaults to
-the pivot basis
-in the order of \code{parts}. The summaries from \code{\link[=comp_posterior]{comp_posterior()}} do not
-depend on this choice.}
+\item{age_bin}{Bin width for \code{age}, such as 1, 5 or 10. Ages are
+rounded to the nearest multiple of \code{age_bin} before fitting. Default:
+exact ages.}
 
-\item{traits}{Optional names of numeric columns of \code{data} holding other
-traits, such as body mass index, to model jointly with the
-composition. The genetic and residual matrices then cover the ilr
-coordinates and these traits together, and \code{\link[=compQG]{compQG()}} reports each
-trait's heritability, its genetic correlation with each part's
-proportion and with each log-ratio, and the share of its genetic
-variance explained by the composition's genetic values. Missing
-values in these traits are allowed (MCMCglmm imputes them). Each
-trait is centred and rescaled to the average variance of the ilr
-coordinates before fitting, so the shared prior suits both; the
-centres and scales are kept in \code{fit$trait_scaling}. None of the
-reported summaries depend on this rescaling.}
+\item{age_mean_order}{Degree of the fixed mean curve in \code{age}. Default:
+the largest of \code{age_order}, and at least 1.}
 
-\item{trait_family}{Family of each outside trait: \code{"gaussian"}
-(default), \code{"poisson"} for counts, or \code{"threshold"} for binary or
-ordered categories (a probit liability model). Give one value for all
-traits or one per trait. Non-Gaussian traits are not rescaled. Their
-heritabilities and genetic correlations are on the latent scale (the
-log scale for \code{"poisson"}, the liability scale for \code{"threshold"}); the
-QGglmm package converts latent-scale parameters to the observed scale.
-For \code{"threshold"} traits the residual variance cannot be estimated and
-is fixed at 1, so these traits are placed after all others in the
-model (MCMCglmm's \code{fix} applies to the last block). Non-Gaussian
-traits mix more slowly, so run longer chains.}
+\item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} or \code{\link[=comp_sbp_basis]{comp_sbp_basis()}},
+matched to \code{parts} by row name. Default: the pivot basis. Only the
+coordinate summaries depend on it.}
 
-\item{drop_incomplete}{If \code{FALSE} (default), stop when some records have
-missing parts, covariates or ids, or ids not in the pedigree, with a
-count of each. If \code{TRUE}, drop those records and report how many.}
+\item{traits}{Numeric columns of \code{data} holding other traits to fit
+jointly with the composition. Missing values are allowed. Gaussian
+traits are centred and rescaled before fitting (kept in
+\code{fit$trait_scaling}); summaries do not depend on this.}
 
-\item{scale_covariates}{If \code{TRUE}, each numeric covariate is passed
-through \code{\link[=scale]{scale()}} (centred, and divided by its standard deviation)
-before fitting; the centres and scales are kept in
-\code{fit$covariate_scaling}. Use it for covariates with a large mean and a
-small spread, such as birth year, which can otherwise make MCMCglmm's
-equations numerically singular. Only the meaning of the slopes in
-\code{fit$model$Sol} changes (per standard deviation instead of per unit);
-the summaries are the same either way. With \code{FALSE} (default), a
-warning suggests it when a covariate looks likely to cause trouble.}
+\item{trait_family}{Family of each trait in \code{traits}: \code{"gaussian"},
+\code{"poisson"} or \code{"threshold"} (probit). One value, or one per trait.
+Non-Gaussian traits are summarised on the latent scale. Threshold
+traits have their residual variance fixed at 1 and are placed last.}
 
-\item{by_genetic}{How the genetic matrix is built when \code{by} is used.
-\code{"full"} (default) estimates one unstructured matrix over trait x group,
-so each group's genetic matrix and the cross-group covariances are all
-free. \code{"shared"} splits each group's genetic values into a part shared
-by all groups and a group-specific deviation: the genetic matrix of
-group g is \code{G0 + G_g} and the cross-group covariance is \code{G0}. That
-needs fewer parameters when there are many responses, and keeps
-cross-group genetic correlations between 0 and 1. In simulations (600
-animals per sex, true cross-sex correlation 0.66), \code{"full"} estimated
-0.43 and \code{"shared"} 0.52, with narrower intervals but slightly lower
-coverage. Keep \code{"full"} in general; try \code{"shared"} when the
-cross-group correlation is the main question and you expect it to be
-positive.}
+\item{drop_incomplete}{If \code{TRUE}, drop records with missing values or
+ids not in the pedigree; if \code{FALSE}, stop.}
 
-\item{random_structure}{Structure of the extra random effects in
-\code{random} and the permanent-environment effect: \code{"us"} (default), a
-full covariance matrix, or \code{"idv"}, one variance shared by every ilr
-coordinate (\verb{V = sigma^2 I}). \code{"idv"} estimates a single parameter per
-effect, which helps for nuisance effects with few levels (batch,
-cage), and it does not depend on the ilr basis. It cannot be combined
-with \code{traits}, whose scale differs from the coordinates'.}
+\item{scale_covariates}{If \code{TRUE}, numeric covariates are centred and
+scaled before fitting (kept in \code{fit$covariate_scaling}). Use it for
+covariates such as birth year that make the equations singular. The
+summaries do not change.}
 
-\item{prune}{If \code{TRUE}, ancestors that carry no information for the
-records (no phenotyped descendants linking them to others) are
-removed from the pedigree with \code{\link[MCMCglmm:prunePed]{MCMCglmm::prunePed()}} before fitting.
-The results are the same, and deep pedigrees fit faster.}
+\item{by_genetic}{With \code{by}: \code{"full"}, one unstructured matrix over
+trait x group, or \code{"shared"}, group genetic matrices \code{G0 + G_g} with
+cross-group covariance \code{G0}, which keeps cross-group correlations
+between 0 and 1.}
 
-\item{prior}{\code{"px"} (default): parameter-expanded prior on the
-random-effect covariances. \code{"iw"}: inverse-Wishart with an isotropic
-scale. In simulations (4 replicates, 1,200 animals, 50,000 iterations)
-\code{"iw"} pulled weak heritabilities up and genetic correlations toward
-zero, and its 95\% intervals covered the truth 92\% of the time against
-99\% for \code{"px"}. \code{"px"} can mix more slowly, so check effective sample
-sizes. The same prior is used for every random effect.}
+\item{random_structure}{Structure of the extra random effects and the
+permanent environment: \code{"us"}, a full matrix, or \code{"idv"}, one
+variance shared by all coordinates. \code{"idv"} is basis-free and cannot
+be used with \code{traits}.}
+
+\item{threshold_prior}{\code{"probit"} gives threshold-trait means a normal
+prior with variance 1 plus the number of variance components, and
+keeps \code{alpha.V = 1} for their rows. \code{"same"} uses the prior of the
+other responses and flat fixed-effect priors.}
+
+\item{prune}{If \code{TRUE}, drop pedigree members that carry no information
+(\code{\link[MCMCglmm:prunePed]{MCMCglmm::prunePed()}}). Results are unchanged.}
+
+\item{relmat}{Instead of a pedigree: either a relationship matrix
+among individuals, such as a genomic relationship matrix (GRM), with
+the ids as row and column names; or a phylogeny (an \code{ape} \code{"phylo"}
+tree whose tip labels are the ids) for a phylogenetic model across
+species. A matrix must be positive definite; a GRM often needs a small
+value added to its diagonal first. A tree is scaled to a root-to-tip
+height of 1, so with a phylogeny \verb{h2_*} is phylogenetic heritability,
+the share of variance that follows the phylogeny (Lynch 1991; Pagel's
+lambda). \code{maternal} and \code{prune} need a pedigree.}
+
+\item{prior}{Prior on the covariance matrices, all with an isotropic
+scale of half the mean ilr variance: \code{"px"}, parameter expanded with
+\code{alpha.V = 1} and \code{nu = d + 1}; \code{"iw"}, inverse-Wishart with
+\code{nu = d}; \code{"px_wide"}, parameter expanded with \code{alpha.V = 1000} and
+\code{nu = d}. Check it with \code{\link[=comp_prior_check]{comp_prior_check()}}.}
 
 \item{nitt, burnin, thin}{MCMC iterations, burn-in and thinning interval.}
 
-\item{progress}{Show a progress bar with an estimated time remaining?
-On by default in interactive sessions and off otherwise (scripts,
-tests, R CMD check). The chain then runs in a background R process,
-which needs the 'callr' and 'cli' packages; without them, MCMCglmm's
-own iteration counter is printed instead. Results are identical with
-and without the progress bar.}
+\item{progress}{Show a progress bar? Runs the chain in a background
+process and needs 'callr' and 'cli'. Results are the same.}
 
-\item{verbose}{Print MCMCglmm's own iteration counter? Ignored when
+\item{verbose}{Print MCMCglmm's iteration counter? Ignored with
 \code{progress = TRUE}.}
 
-\item{...}{Further arguments passed to \code{\link[MCMCglmm:MCMCglmm]{MCMCglmm::MCMCglmm()}}.}
+\item{...}{Passed to \code{\link[MCMCglmm:MCMCglmm]{MCMCglmm::MCMCglmm()}}.}
 }
 \value{
 An object of class \code{comp_animal}: a list with the MCMCglmm fit
-(\code{model}), the \code{basis}, the \code{parts}, the variance \code{components} and
-their dimensions (\code{dims}) in the order MCMCglmm stores them, the
-\code{inputs} (every argument, used to refit the model), the \code{by}
-column and its \code{levels} if used, and the \code{call}.
+(\code{model}), the \code{basis}, \code{parts}, the variance \code{components} and their
+\code{dims} in MCMCglmm's order, the \code{prior}, the \code{inputs} used to refit,
+and the \code{call}.
 }
 \description{
-Transforms the parts to ilr coordinates and fits a multivariate Gaussian
-animal model with unstructured covariance matrices, using
-\code{\link[MCMCglmm:MCMCglmm]{MCMCglmm::MCMCglmm()}}.
+Transforms the parts to ilr coordinates and fits a multivariate animal
+model to them with \code{\link[MCMCglmm:MCMCglmm]{MCMCglmm::MCMCglmm()}}.
 }
 \details{
-The model is \verb{cbind(z1, ..., z_\{D-1\}) ~ trait - 1} (plus
-\code{trait:covariate} terms), \code{random = ~ us(trait):animal} (plus one
-\verb{us(trait):} term per extra random effect), \code{rcov = ~ us(trait):units}.
+The basic model is \verb{cbind(z1, ..., z_\{D-1\}) ~ trait - 1}, with
+\code{random = ~ us(trait):animal} and \code{rcov = ~ us(trait):units}. Each
+option below adds terms; \code{vignette("model-extensions")},
+\code{vignette("repeated-measures")} and \code{vignette("outside-traits")} show
+the terms and when to use them.
 
-Extra random effects named in \code{random} are grouping factors with
-independent levels, such as dam identity for maternal effects or a
-litter, cage or batch. They are not linked to the pedigree; for a
-maternal \emph{genetic} effect, use \code{maternal = TRUE}.
-
-The default chain is short, for a first look. For results to report, run
-longer and thin more (for example \verb{nitt = 203000, thin = 200}), and
-check the effective sample sizes in \code{\link[=compQG]{compQG()}}.
+The default chain is for a first look only. See
+\code{vignette("priors-convergence")} for chain lengths and the priors.
 }
 \examples{
-\donttest{
+# A tiny chain, so the example runs in about a second.
 set.seed(1)
 ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
 dat <- simulate_comp(ped, comp_params())
 fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
                        pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
 fit
+compQG(fit, prop_method = "delta")
 }
+\references{
+Hadfield JD (2010). MCMC methods for multi-response generalized linear
+mixed models: the MCMCglmm R package. Journal of Statistical Software
+33(2):1-22. \doi{10.18637/jss.v033.i02}
+
+Kirkpatrick M, Lofsvold D, Bulmer M (1990). Analysis of the inheritance,
+selection and evolution of growth trajectories. Genetics 124:979-993.
+\doi{10.1093/genetics/124.4.979}
+}
+\seealso{
+\code{\link[=compQG]{compQG()}} for the results, \code{\link[=comp_diagnostics]{comp_diagnostics()}} and
+\code{\link[=comp_gelman]{comp_gelman()}} for convergence, \code{\link[=comp_prior_check]{comp_prior_check()}} for the prior.
 }

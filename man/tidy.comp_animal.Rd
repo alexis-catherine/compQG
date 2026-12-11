@@ -5,9 +5,9 @@
 \alias{tidy.compQG_summary}
 \title{Tidy a compositional animal model}
 \usage{
-tidy.comp_animal(x, conf.level = 0.95, ...)
+\method{tidy}{comp_animal}(x, conf.level = 0.95, ...)
 
-tidy.compQG_summary(x, ...)
+\method{tidy}{compQG_summary}(x, ...)
 }
 \arguments{
 \item{x}{A \code{comp_animal} fit, or a summary from \code{\link[=compQG]{compQG()}}.}
@@ -28,3 +28,12 @@ median), \code{conf.low}, \code{conf.high} (highest posterior density interval),
 \code{ess}, \code{section} (the kind of summary, as in the printed output) and
 \code{group} (the \code{by} group, or \code{NA}).
 }
+\seealso{
+Other results:
+\code{\link{compQG}()},
+\code{\link{comp_posterior}()},
+\code{\link{plot.compQG_summary}()},
+\code{\link{plot.comp_animal}()},
+\code{\link{summary.comp_animal}()}
+}
+\concept{results}

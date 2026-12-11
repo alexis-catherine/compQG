@@ -15,9 +15,42 @@ compQG(fit, prob = 0.95, ...)
 \code{fixed_variance}, \code{prop_method}, \code{n_mc}, \code{coords} or \code{logratios}.}
 }
 \value{
-A data frame of class \code{compQG_summary} with columns
-\code{parameter}, \code{estimate}, \code{lower}, \code{upper} and \code{ess}. The Monte Carlo
-seed is in \code{attr(x, "seed")}.
+A data frame of class \code{compQG_summary}, one row per summary,
+with columns:
+\itemize{
+\item \code{parameter}: the summary's name (see below);
+\item \code{estimate}: posterior median;
+\item \code{lower}, \code{upper}: highest posterior density interval with mass
+\code{prob};
+\item \code{ess}: effective sample size of the summary's posterior draws.
+\code{compQG()} warns when any is below 400.
+}
+
+Attributes: \code{prob}, \code{seed} (the Monte Carlo seed, so \verb{seed = } gives
+the same numbers again), \code{prop_method}, \code{fixed_variance}, and for
+random regression fits \code{ages} and \code{age_counts}.
+
+Parameter names. Always: \code{h2_min} and \code{h2_max} (least and most
+heritable log-contrast), \code{gmax_share} and \code{gmax[part]} (leading
+genetic axis and its clr loadings), \code{h2_logratio[a/b]}
+(heritability of log(a / b)), \code{VA_logratio[a/b]} (its additive
+genetic variance, which is mean-standardised because log-ratios are
+on the log scale, so it is an evolvability), \code{h2_prop[part]},
+\code{CVA_prop[part]} (coefficient of additive genetic variation of the
+proportion, in percent) and \code{rG_prop[a/b]} (genetic correlation on
+the proportion scale).
+Depending on the model: \code{R2_fixed_logratio[a/b]} (covariates),
+\verb{prop_<effect>_logratio[a/b]} (random effects, \code{repeated},
+\code{maternal}), \code{h2_total_logratio[a/b]} (\code{maternal}),
+\code{rep_logratio[a/b]}, \code{rep_prop[part]} and \code{rep_coord[...]}
+(repeatability, with \code{repeated}), group prefixes \verb{F:} and
+\code{rG_F_M[a/b]} (\code{by}), age prefixes \verb{age=t:} and
+\code{rG_age=s_age=t[a/b]} (\code{age}), \code{h2_trait[x]}, \code{R2_genetic[x]},
+\code{rG_prop_trait[x ~ part]}, \code{rG_logratio_trait[x ~ a/b]} and
+\code{rG_traits[x ~ y]} (\code{traits}), \code{h2_obs_trait[x]} and
+\code{mean_obs_trait[x]} (\code{observed = TRUE}), \code{rG_logratio[... ~ ...]}
+(\code{logratios}), and \code{h2_coord[...]}, \code{rG_coord[... ~ ...]}
+(\code{coords = TRUE}). \code{vignette("reading-output")} explains each.
 }
 \description{
 The main results of a \code{\link[=fit_comp_animal]{fit_comp_animal()}} fit: posterior median,
@@ -33,3 +66,31 @@ tables and plots.
 For MCMCglmm's own summary of the model on the ilr scale (DIC, variance
 components, fixed effects), use \code{summary(fit)}.
 }
+\examples{
+# A deliberately tiny chain, so the example runs in seconds; see
+# vignette("priors-convergence") for chain lengths to use in practice.
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.15,
+                                        d = 0.05)))
+fit <- fit_comp_animal(dat, parts = c("a", "b", "c", "d"),
+                       pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+s <- compQG(fit, seed = 1, prop_method = "delta")
+s
+s[grepl("^h2_prop", s$parameter), ]      # it is a data frame
+
+# Genetic correlations between log-ratios you name, free of the unit sum
+compQG(fit, seed = 1, prop_method = "delta",
+       logratios = c("a/d", "b/d", "c/d"))
+}
+\seealso{
+\code{vignette("reading-output")}, which explains every row.
+
+Other results:
+\code{\link{comp_posterior}()},
+\code{\link{plot.compQG_summary}()},
+\code{\link{plot.comp_animal}()},
+\code{\link{summary.comp_animal}()},
+\code{\link{tidy.comp_animal}()}
+}
+\concept{results}

@@ -7,9 +7,10 @@
 comp_gelman(
   fit,
   chains = 4,
-  cores = min(chains - 1, parallel::detectCores()),
+  cores = getOption("mc.cores", 2L),
   rhat_max = 1.1,
-  seed = 1
+  seed = NULL,
+  disperse = 5
 )
 }
 \arguments{
@@ -17,12 +18,15 @@ comp_gelman(
 
 \item{chains}{Total number of chains, including \code{fit}.}
 
-\item{cores}{Number of chains to run at once.}
+\item{cores}{Number of chains to run at once. Defaults to the
+\code{mc.cores} option, or 2 if that is not set.}
 
-\item{rhat_max}{PSRF values above this are flagged. 1.1 is the classic
-threshold; 1.01 is stricter.}
+\item{rhat_max}{R-hat values above this are flagged.}
 
-\item{seed}{Seed for the extra chains.}
+\item{seed}{Random seed. With \code{NULL}, one is drawn and stored in the
+result as \code{seed}. The session's random numbers are not changed.}
+
+\item{disperse}{Spread of the starting variances of the extra chains.}
 }
 \value{
 An object of class \code{comp_gelman}: a list with \code{psrf} (a data
@@ -31,20 +35,18 @@ parameter, by \code{level}: \code{"model"} or \code{"summary"}), the \code{verdi
 \code{fits} (one per chain), and \code{pooled}, a fit with every chain's draws.
 }
 \description{
-Runs extra chains of the same model from different random seeds (in
-parallel where possible), then computes the Gelman-Rubin potential scale
-reduction factor (PSRF, often called R-hat) for the fixed effects and
-variance components of the MCMCglmm model, and for every \code{\link[=compQG]{compQG()}}
-summary. Values near 1 mean the chains agree; above \code{rhat_max} they do
-not, and the chains need to be longer.
+Runs extra chains of the model from dispersed starting values and
+computes the Gelman-Rubin statistic (R-hat) for the model parameters and
+every \code{\link[=compQG]{compQG()}} summary (Gelman and Rubin 1992).
 }
 \details{
-The chains are also pooled into one fit, which you can pass to
-\code{\link[=compQG]{compQG()}} or \code{\link[=comp_diagnostics]{comp_diagnostics()}} like any other: more draws give
-tighter Monte Carlo error.
-
-Parallel chains use forked processes, which are not available on
-Windows; there the chains run one after another.
+Each extra chain starts from the first chain's posterior mean
+covariance matrices, with variances scaled by a random factor between
+\code{1 / disperse} and \code{disperse} and correlations moved halfway toward a
+random matrix. The chains are pooled into one fit, \code{pooled}, which
+\code{\link[=compQG]{compQG()}} and \code{\link[=comp_diagnostics]{comp_diagnostics()}} accept; they treat each chain
+separately where it matters. Chains run in forked processes, so one at
+a time on Windows.
 }
 \examples{
 \donttest{
@@ -58,3 +60,18 @@ g
 compQG(g$pooled, n_mc = 200)
 }
 }
+\references{
+Gelman A, Rubin DB (1992). Inference from iterative simulation using
+multiple sequences. Statistical Science 7:457-472.
+\doi{10.1214/ss/1177011136}
+}
+\seealso{
+\code{vignette("priors-convergence")}.
+
+Other convergence and prior checks:
+\code{\link{comp_diagnostics}()},
+\code{\link{comp_prior_check}()},
+\code{\link{comp_prior_sensitivity}()},
+\code{\link{plot.comp_prior_check}()}
+}
+\concept{convergence and prior checks}

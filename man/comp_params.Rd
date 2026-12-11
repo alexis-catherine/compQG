@@ -49,3 +49,10 @@ parts" has a clear meaning, then mapped to ilr coordinates.
 tp <- comp_params(c(a = 0.5, b = 0.3, c = 0.15, d = 0.05))
 tp$VA
 }
+\seealso{
+Other simulation:
+\code{\link{simulate_comp}()},
+\code{\link{simulate_pedigree}()},
+\code{\link{simulate_trait}()}
+}
+\concept{simulation}

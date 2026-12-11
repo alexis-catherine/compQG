@@ -13,7 +13,7 @@ comp_ilr_inv(Z, basis = attr(Z, "basis"))
 \item{Y}{Matrix or data frame of parts (proportions, percentages or
 counts), one row per individual and one column per part. Each row is
 rescaled to sum to 1; a warning reports the range of the row sums when
-that changes anything. Zeros are not allowed (see \code{\link[=replace_zeros]{replace_zeros()}}).}
+that changes anything. Zeros are not allowed (see \code{\link[=comp_replace_zeros]{comp_replace_zeros()}}).}
 
 \item{basis}{A basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}}. Defaults to the pivot basis.}
 
@@ -34,3 +34,13 @@ Z <- comp_ilr(Y)
 Z
 comp_ilr_inv(Z)
 }
+\seealso{
+\code{vignette("compositional-primer")}.
+
+Other composition tools:
+\code{\link{comp_ilr_basis}()},
+\code{\link{comp_replace_zeros}()},
+\code{\link{comp_sbp_basis}()},
+\code{\link{comp_to_proportion}()}
+}
+\concept{composition tools}

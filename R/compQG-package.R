@@ -1,8 +1,3 @@
-# Package-level documentation. roxygen turns this block into ?compQG.
-# The @importFrom lines are the one place we declare which functions from
-# other packages we use; roxygen writes them into NAMESPACE. Inside the
-# package code we still call them with `pkg::fun()` where that helps
-# readability, which is always safe.
 
 #' compQG: quantitative genetics of compositional traits
 #'
@@ -18,7 +13,7 @@
 #' part left out by mistake does not go unnoticed.
 #'
 #' A typical workflow:
-#' 1. Check and prepare the composition: [replace_zeros()] if there are zeros.
+#' 1. Check and prepare the composition: [comp_replace_zeros()] if there are zeros.
 #' 2. Fit the model: [fit_comp_animal()].
 #' 3. Summarise it: [compQG()] for heritabilities and genetic correlations,
 #'    `summary()` for the MCMCglmm model on the ilr scale, or
@@ -27,6 +22,26 @@
 #' [simulate_comp()] generates data with known parameters, for examples,
 #' tests and power checks. [comp_ilr()], [comp_ilr_inv()] and [comp_ilr_basis()] give
 #' direct access to the transforms.
+#'
+#' @section Articles:
+#' Each is installed as a vignette and is also on the package website.
+#' * `vignette("compQG")`: get started, a complete analysis in five steps.
+#' * `vignette("compositional-primer")`: closure, log-ratios, ilr
+#'   coordinates, bases and zeros.
+#' * `vignette("reading-output")`: every row of [compQG()], the log-ratio
+#'   and proportion scales, plots and tidy output.
+#' * `vignette("custom-bases")`: balances from a sequential binary
+#'   partition, and their heritabilities.
+#' * `vignette("priors-convergence")`: priors, diagnostics, how long to run
+#'   and what to report.
+#' * `vignette("model-extensions")`: covariates, random effects, sexes and
+#'   maternal effects.
+#' * `vignette("repeated-measures")`: repeatability, and random regression
+#'   on age.
+#' * `vignette("outside-traits")`: joint models with continuous, count and
+#'   binary traits.
+#' * `vignette("case-study")`: milk composition from raw data to results.
+#' * `vignette("troubleshooting")`: errors, warnings and what to do.
 #'
 #' @keywords internal
 #' @importFrom stats cov cov2cor median rnorm rmultinom var as.formula

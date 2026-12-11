@@ -10,7 +10,11 @@ Description: Fits multivariate animal models to compositional traits
     log-ratio scale using 'MCMCglmm', and reports genetic parameters both as
     basis-free log-ratio summaries and back on the proportion scale. Also
     simulates pedigrees and compositional phenotypes with known genetic
-    parameters.
+    parameters. Models are fitted with 'MCMCglmm' (Hadfield 2010
+    <doi:10.18637/jss.v033.i02>) on isometric log-ratio coordinates
+    (Egozcue et al. 2003 <doi:10.1023/A:1023818214614>); non-Gaussian
+    traits can be reported on the observed scale with 'QGglmm' (de
+    Villemereuil et al. 2016 <doi:10.1534/genetics.115.186536>).
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -18,14 +22,18 @@ Depends:
     R (>= 4.1.0)
 Imports:
     coda,
+    graphics,
     grDevices,
     MASS,
+    Matrix,
     MCMCglmm,
+    methods,
     parallel,
     stats,
     utils,
     withr
 Suggests:
+    ape,
     callr,
     cli,
     compositions,
@@ -37,6 +45,8 @@ Suggests:
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-URL: https://github.com/alexis-catherine/compQG
+URL: https://github.com/alexis-catherine/compQG,
+    https://alexis-catherine.github.io/compQG/
 BugReports: https://github.com/alexis-catherine/compQG/issues
 Config/roxygen2/version: 8.1.2
+RoxygenNote: 7.3.1

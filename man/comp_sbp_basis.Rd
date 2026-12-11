@@ -42,3 +42,13 @@ rownames(partition) <- c("neut", "mono", "eos", "lymph")
 basis <- comp_sbp_basis(partition)
 attr(basis, "contrasts")
 }
+\seealso{
+\code{vignette("custom-bases")}.
+
+Other composition tools:
+\code{\link{comp_ilr}()},
+\code{\link{comp_ilr_basis}()},
+\code{\link{comp_replace_zeros}()},
+\code{\link{comp_to_proportion}()}
+}
+\concept{composition tools}

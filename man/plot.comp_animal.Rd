@@ -29,3 +29,12 @@ Summarises the fit with \code{\link[=compQG]{compQG()}} and plots the result wit
 To make several plots from one fit, call \code{s <- compQG(fit)} once and
 plot \code{s}: each \code{plot(fit)} call recomputes the summaries.
 }
+\seealso{
+Other results:
+\code{\link{compQG}()},
+\code{\link{comp_posterior}()},
+\code{\link{plot.compQG_summary}()},
+\code{\link{summary.comp_animal}()},
+\code{\link{tidy.comp_animal}()}
+}
+\concept{results}

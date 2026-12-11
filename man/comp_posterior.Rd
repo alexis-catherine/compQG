@@ -14,118 +14,92 @@ comp_posterior(
   coords = FALSE,
   logratios = NULL,
   observed = FALSE,
-  ages = NULL
+  ages = NULL,
+  cores = getOption("mc.cores", 1L)
 )
 }
 \arguments{
 \item{fit}{A \code{comp_animal} object.}
 
-\item{prop_method}{Back-transformation method for the proportion scale.}
+\item{prop_method}{Back-transformation to the proportion scale:
+\code{"exact"} (Monte Carlo) or \code{"delta"} (first order; poor for rare
+parts).}
 
-\item{n_draws}{Number of posterior draws to use, evenly spaced.
-Default: all of them.}
+\item{n_draws}{Number of evenly spaced posterior draws to use. Default:
+all.}
 
-\item{n_mc}{Monte Carlo sample size per draw for \code{prop_method = "exact"}.}
+\item{n_mc}{Monte Carlo draws per posterior draw for \code{"exact"}.}
 
-\item{seed}{Seed for the Monte Carlo draws. With \code{NULL}, a seed is
-chosen at random and reported. The random number stream of your
-session is left as it was.}
+\item{seed}{Random seed. With \code{NULL}, one is drawn and stored in the
+result as \code{seed}. The session's random numbers are not changed.}
 
-\item{fixed_variance}{\code{"exclude"} (default) for conditional
-heritabilities, where variance explained by covariates and group means
-is left out of the phenotypic variance; \code{"include"} to count it. With
-\code{by}, the variance between group means is never included, because each
-group is summarised separately.
+\item{fixed_variance}{\code{"exclude"} for heritabilities conditional on the
+fixed effects, or \code{"include"} to count fixed-effect variance in the
+phenotypic variance. With covariates, \code{R2_fixed_logratio[a/b]} gives
+the share either way (Nakagawa and Schielzeth 2013).}
 
-Whichever you choose, a model with covariates also reports
-\code{R2_fixed_logratio[a/b]}: the share of each log-ratio's phenotypic
-variance explained by the covariates (a marginal R-squared, after
-Nakagawa and Schielzeth 2013). Counting fixed-effect variance lowers
-that log-ratio's heritability by exactly this fraction, so it shows
-how much the choice matters without fitting twice.}
+\item{coords}{If \code{TRUE}, add the heritability of each ilr coordinate,
+\code{h2_coord[...]}, and their genetic correlations, \code{rG_coord[...]}.
+These depend on the basis; use a basis from \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}.}
 
-\item{coords}{If \code{TRUE}, also report \code{h2_coord[contrast]}, the
-heritability of each ilr coordinate, labelled by the contrast it
-represents. Unlike every other summary this depends on the basis, so
-it is only meaningful when you chose the basis on purpose: balances
-from \code{\link[=comp_sbp_basis]{comp_sbp_basis()}}, or your own basis. With the default pivot
-basis, only the first coordinate (the first part against all the
-others) is free of the order of the parts; its heritability equals that
-of the first part's centred log-ratio. A warning says so.
+\item{logratios}{Log-ratios to add, such as \code{c("fat/water", "fat+prot/lcts")}, where \code{+} takes a geometric mean. Adds their
+heritabilities and pairwise genetic correlations, \code{rG_logratio[...]}.}
 
-Also reports \code{rG_coord[contrast1 ~ contrast2]}, the genetic correlation
-between each pair of coordinates. Balances are log-ratios of
-geometric means, so these correlations are free of the unit-sum
-constraint that distorts \code{rG_prop}; they do depend on which balances
-you chose.}
+\item{observed}{If \code{TRUE}, add Poisson and binary threshold traits on
+the observed scale with QGglmm (de Villemereuil et al. 2016):
+\code{h2_obs_trait[x]} and \code{mean_obs_trait[x]}.}
 
-\item{logratios}{Optional character vector of log-ratios to report,
-whatever basis was used, such as \code{c("fat/water", "prot/water")}. Each
-is \code{"numerator/denominator"}; a side with several parts joined by \code{+}
-means their geometric mean, so \code{"fat+prot/lcts"} is
-log(g(fat, prot) / lcts). Adds \code{rG_logratio[a ~ b]}, the genetic
-correlation between each pair, and \code{h2_logratio[...]} for any that are
-not already among the pairwise log-ratios. Like the coordinates, these
-are free of the unit-sum constraint, but they do not depend on the
-basis.}
+\item{ages}{For random regression fits, the ages at which to report
+every summary. Default: each distinct age if there are at most eight,
+otherwise six evenly spaced ages.}
 
-\item{observed}{If \code{TRUE}, also report each Poisson or binary threshold
-outside trait on the scale it was measured on (counts, or the 0/1
-scale), using the QGglmm package (de Villemereuil et al. 2016):
-\code{h2_obs_trait[x]}, the observed-scale heritability, and
-\code{mean_obs_trait[x]}, the expected count or the prevalence. With
-\code{fixed_variance = "include"}, QGglmm averages over every record's
-fixed-effect prediction; otherwise it uses the average prediction.
-Genetic correlations are not repeated: with these links the
-observed-scale genetic covariances are the latent ones times one
-factor per trait, so every \verb{rG_*_trait} value already holds on the
-observed scale. Ordinal traits with more than two categories are
-skipped with a message.}
-
-\item{ages}{For a random regression model (\code{fit_comp_animal(age = )}),
-the ages at which to report every summary. Rows are prefixed by the
-age, as in \code{age=3:h2_logratio[a/b]}, and each model also gets
-\code{VA_logratio[a/b]}, the additive genetic variance of each log-ratio,
-and \verb{rG_age=0_age=3[a/b]}, the genetic correlation of a log-ratio
-between two ages. Default: every distinct age if there are at most
-eight, otherwise six evenly spaced ages across the observed range.}
+\item{cores}{Number of forked processes for the loop over draws (one on
+Windows). Results do not depend on it.}
 }
 \value{
-A \link[coda:mcmc]{coda::mcmc} object with one column per summary. The seed is
-in \code{attr(x, "seed")}.
+A \link[coda:mcmc]{coda::mcmc} object with one row per posterior draw used and
+one column per summary, named as in \code{\link[=compQG]{compQG()}}. The seed is in
+\code{attr(x, "seed")}; \code{prop_method}, \code{fixed_variance} and, for random
+regression, \code{ages} are attributes too.
 }
 \description{
-Computes, for each posterior draw of a \code{\link[=fit_comp_animal]{fit_comp_animal()}} model:
+Computes every summary reported by \code{\link[=compQG]{compQG()}} for each posterior draw of
+a \code{\link[=fit_comp_animal]{fit_comp_animal()}} model. The rows are listed under Value in
+\code{\link[=compQG]{compQG()}} and explained in \code{vignette("reading-output")}.
 }
 \details{
-\itemize{
-\item \code{h2_logratio[a/b]}: heritability of each pairwise log-ratio.
-\item \verb{prop_<effect>_logratio[a/b]}: for each extra random effect in the
-model, the share of that log-ratio's variance it explains.
-\item \code{h2_min}, \code{h2_max}: smallest and largest heritability over all
-log-contrasts. As estimates these are biased apart (eigenvalue
-spreading), so read them as a range, not as point estimates.
-\item \code{gmax_share}, \code{gmax[part]}: share of additive genetic variance on the
-leading genetic direction, and that direction's clr loadings.
-\item \code{h2_prop[part]}, \code{rG_prop[a/b]}: heritability and genetic correlations
-on the proportion scale (see \code{\link[=to_proportion_scale]{to_proportion_scale()}}).
+The phenotypic variance is the sum of the variance components. With
+covariates, the proportion-scale summaries average over the records'
+fixed-effect predictions. Only \code{coords} summaries depend on the basis.
 }
-
-With \code{by}, every summary is computed separately for each group and its
-name starts with the group, such as \code{F:h2_logratio[a/b]}. In addition,
-\code{rG_F_M[a/b]} is the genetic correlation of the log-ratio \code{log(a/b)}
-between groups \code{F} and \code{M}: 1 means the log-ratio is genetically the
-same trait in both.
-
-None of these depend on the ilr basis used to fit the model. The
-phenotypic variance is the sum of all variance components and excludes
-variance explained by fixed effects.
-
-When the model has covariates, the proportion-scale summaries are
-averaged over the covariate values of the records in the data, not
-evaluated at the model intercept.
-
-The \code{"exact"} proportion-scale summaries use Monte Carlo draws, so they
-change slightly from run to run unless the seed is fixed. The seed used
-is stored in the result and printed by \code{\link[=compQG]{compQG()}}.
+\examples{
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+dat <- simulate_comp(ped, comp_params())
+fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+                       pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+post <- comp_posterior(fit, prop_method = "delta", seed = 1)
+dim(post)
+# Posterior probability that log(p1/p2) is more heritable than log(p3/p4)
+mean(post[, "h2_logratio[p1/p2]"] > post[, "h2_logratio[p3/p4]"])
 }
+\references{
+de Villemereuil P, Schielzeth H, Nakagawa S, Morrissey M (2016). General
+methods for evolutionary quantitative genetic inference from generalized
+mixed models. Genetics 204:1281-1294. \doi{10.1534/genetics.115.186536}
+
+Nakagawa S, Schielzeth H (2013). A general and simple method for
+obtaining R2 from generalized linear mixed-effects models. Methods in
+Ecology and Evolution 4:133-142. \doi{10.1111/j.2041-210x.2012.00261.x}
+}
+\seealso{
+\code{vignette("reading-output")}, which explains every summary.
+
+Other results:
+\code{\link{compQG}()},
+\code{\link{plot.compQG_summary}()},
+\code{\link{plot.comp_animal}()},
+\code{\link{summary.comp_animal}()},
+\code{\link{tidy.comp_animal}()}
+}
+\concept{results}

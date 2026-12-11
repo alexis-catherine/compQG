@@ -26,7 +26,8 @@
 #' @param type `"forest"`, `"gmax"`, `"partition"` or `"age"`.
 #' @param sections For `type = "forest"`, which kinds of summary to show,
 #'   one panel each. Names as in the printed summary: `"logratio"`
-#'   (log-ratio h2), `"h2_prop"`, `"rG_prop"`, `"range"`, `"fixed"`,
+#'   (log-ratio h2), `"total"` (total heritability with maternal effects),
+#'   `"h2_prop"`, `"rG_prop"`, `"range"`, `"fixed"`,
 #'   `"other"`, `"cross"`, `"trait_h2"`, `"trait_obs"`, `"trait_r2"`,
 #'   `"trait_prop"`, `"trait_lr"`, `"traits"`, `"user_logratio"`,
 #'   `"coord"`. The default shows log-ratio heritabilities and, when the
@@ -50,6 +51,7 @@
 #' plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
 #' plot(s, type = "gmax")
 #' }
+#' @family results
 #' @export
 plot.compQG_summary <- function(x, type = c("forest", "gmax", "partition",
                                              "age"),
@@ -117,14 +119,14 @@ plot.compQG_summary <- function(x, type = c("forest", "gmax", "partition",
   invisible(x)
 }
 
-# The Okabe-Ito palette, starting with blue (internal).
+# The Okabe-Ito palette, starting with blue.
 okabe_ito <- function(n) {
   pal <- c("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9",
            "#D55E00", "#F0E442", "#000000")
   rep_len(pal, n)
 }
 
-# Bold panel heading "A  Title", left aligned (internal).
+# Bold panel heading "A  Title", left aligned.
 panel_title <- function(i, title) {
   graphics::title(main = paste0(LETTERS[i], "  ", title), adj = 0,
                   font.main = 2, cex.main = 1)
@@ -134,10 +136,12 @@ panel_titles <- c(
   range = "Range of heritability over log-contrasts",
   gmax = "g_max",
   logratio = "Heritability of each log-ratio",
-  va_logratio = "Additive genetic variance of each log-ratio",
+  total = "Total heritability (direct + maternal)",
+  va_logratio = "Evolvability",
   other = "Share of variance from other random effects",
   fixed = "Variance explained by covariates",
   h2_prop = "Heritability of each proportion",
+  repeatability = "Repeatability",
   rG_prop = "Genetic correlation between proportions",
   cross = "Genetic correlation between groups",
   trait_h2 = "Heritability of outside traits (latent scale)",
@@ -239,16 +243,15 @@ plot_gmax <- function(df, cols, ...) {
 #' @param ... Passed to [compQG()], for example `seed`, `coords` or
 #'   `observed`.
 #' @return A data frame (a tibble if the tibble package is installed).
+#' @family results
 #' @name tidy.comp_animal
-#' @rawNamespace if (getRversion() >= "3.6.0") {
-#'   S3method(generics::tidy, comp_animal)
-#'   S3method(generics::tidy, compQG_summary)
-#' }
+#' @exportS3Method generics::tidy
 tidy.comp_animal <- function(x, conf.level = 0.95, ...) {
   tidy.compQG_summary(compQG(x, prob = conf.level, ...))
 }
 
 #' @rdname tidy.comp_animal
+#' @exportS3Method generics::tidy
 tidy.compQG_summary <- function(x, ...) {
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   has_group <- grepl("^[^:\\[]+:", df$parameter)
@@ -263,7 +266,7 @@ tidy.compQG_summary <- function(x, ...) {
   out
 }
 
-# Stacked variance shares of each log-ratio (internal).
+# Stacked variance shares of each log-ratio.
 plot_partition <- function(df, lrs, fixed_variance, cols, ...) {
   d <- df[!is.na(df$lr) & df$lr %in% lrs, ]
   # Component of each row: genetic, an extra random effect, covariates.
@@ -324,8 +327,7 @@ plot_partition <- function(df, lrs, fixed_variance, cols, ...) {
                    xpd = NA)
 }
 
-# Genetic variance and heritability of each log-ratio against age
-# (internal).
+# Genetic variance and heritability of each log-ratio against age.
 plot_age <- function(df, lrs, ages, counts, cols, ...) {
   if (is.null(ages)) {
     stop("`type = \"age\"` needs a random regression model ",
@@ -392,6 +394,7 @@ plot_age <- function(df, lrs, ages, counts, cols, ...) {
 #'   `prop_method` or `observed`.
 #' @return For summary plots, the [compQG()] summary, invisibly, so it can
 #'   be reused; for `"trace"`, `x`, invisibly.
+#' @family results
 #' @export
 plot.comp_animal <- function(x, type = NULL, sections = NULL,
                              parameters = NULL, cols = NULL, ...) {

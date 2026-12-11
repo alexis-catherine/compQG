@@ -1,36 +1,24 @@
 #' Convergence diagnostics for a fitted model
 #'
-#' Runs the usual checks on an MCMC chain in one call and puts a short
-#' verdict first: the smallest effective sample size, the largest lag-1
-#' autocorrelation and any Heidelberger-Welch failures, each compared with
-#' a threshold. The full tables follow: effective sample
-#' sizes and autocorrelations of the fixed effects (`Sol`) and variance
-#' components (`VCV`), and Heidelberger-Welch tests of the variance
-#' components. For MCMCglmm's own summary of the model, use `summary(fit)`.
-#'
-#' When covariates were scaled (`scale_covariates = TRUE`) or a Gaussian
-#' outside trait was rescaled (`traits =`), the fixed effects are also
-#' reported back in the original units: slopes per unit of the covariate,
-#' and intercepts and slopes of each outside trait in its own units. The
-#' ilr coordinates have no original units, so their effects stay on the
-#' ilr scale. Effects for Poisson or threshold traits stay on the latent
-#' scale; the QGglmm package converts those to the observed scale.
-#'
-#' Parameters that never change, such as the residual variance of a
-#' threshold trait (fixed at 1), are left out of the verdict.
+#' Effective sample sizes, lag-1 autocorrelations and Heidelberger-Welch
+#' tests of the fixed effects and variance components, with a verdict
+#' first. Fixed effects of scaled covariates and Gaussian outside traits
+#' are also given in original units. Parameters fixed by the model are
+#' left out.
 #'
 #' @param fit A `comp_animal` fit, or any MCMCglmm model.
 #' @param file Optional path prefix, such as `"out/model1"`. Writes the
 #'   printed report to `<file>_diagnostics.txt` and trace and density
 #'   plots of `Sol` and `VCV` to `<file>_traces.pdf`.
 #' @param ess_min Effective sample sizes below this are flagged.
-#' @param autocorr_max Lag-1 autocorrelations (between kept draws) above
-#'   this are flagged.
+#' @param autocorr_max Lag-1 autocorrelations above this are flagged.
 #' @return An object of class `comp_diagnostics`: a list with the `verdict`
 #'   (a data frame), `ess` and `autocorr` (each a list with `Sol` and
 #'   `VCV`), `heidel`, and `fixed_original`
 #'   (the fixed effects in original units, or `NULL`). Printing it shows
 #'   the report.
+#' @seealso `vignette("priors-convergence")`.
+#' @family convergence and prior checks
 #' @export
 #' @examples
 #' \donttest{
@@ -41,22 +29,37 @@
 #'                        pedigree = ped, nitt = 3000, burnin = 1000, thin = 2)
 #' comp_diagnostics(fit)
 #' }
-comp_diagnostics <- function(fit, file = NULL, ess_min = 1000,
+comp_diagnostics <- function(fit, file = NULL, ess_min = 400,
                              autocorr_max = 0.1) {
   model <- if (inherits(fit, "comp_animal")) fit$model else fit
   if (!inherits(model, "MCMCglmm")) {
     stop("`fit` must come from fit_comp_animal() or MCMCglmm().",
          call. = FALSE)
   }
-  chains <- list(Sol = model$Sol, VCV = model$VCV)
+  # A pooled fit from comp_gelman() is split back into its chains, so
+  # nothing is computed across the join between two chains.
+  lengths <- if (inherits(fit, "comp_animal")) fit$chain_lengths
+  chains <- list(Sol = split_chains(model$Sol, lengths),
+                 VCV = split_chains(model$VCV, lengths))
   # Columns that never move (fixed variances) have no ESS or autocorrelation.
-  moving <- lapply(chains, function(x) apply(as.matrix(x), 2, stats::var) > 0)
+  moving <- lapply(list(Sol = model$Sol, VCV = model$VCV), function(x)
+    apply(as.matrix(x), 2, stats::var) > 0)
   ess <- lapply(chains, coda::effectiveSize)
   ac <- lapply(chains, function(x) coda::autocorr.diag(x, lags = c(0, 1)))
-  vcv_moving <- coda::mcmc(as.matrix(model$VCV)[, moving$VCV, drop = FALSE],
-                           start = stats::start(model$VCV),
-                           thin = coda::thin(model$VCV))
-  heidel <- coda::heidel.diag(vcv_moving)
+  vcv <- if (coda::is.mcmc.list(chains$VCV)) chains$VCV else
+    list(coda::mcmc(as.matrix(model$VCV), start = stats::start(model$VCV),
+                    thin = coda::thin(model$VCV)))
+  heidel_list <- lapply(vcv, function(x) {
+    coda::heidel.diag(coda::mcmc(as.matrix(x)[, moving$VCV, drop = FALSE]))
+  })
+  # One table: a parameter fails if it fails in any chain.
+  heidel <- heidel_list[[1]]
+  if (length(heidel_list) > 1) {
+    for (h in heidel_list[-1]) {
+      heidel[, "stest"] <- pmin(heidel[, "stest"], h[, "stest"])
+      heidel[, "htest"] <- pmin(heidel[, "htest"], h[, "htest"])
+    }
+  }
 
   ess_all <- c(ess$Sol[moving$Sol], ess$VCV[moving$VCV])
   ac1 <- c(ac$Sol[2, moving$Sol], ac$VCV[2, moving$VCV])
@@ -76,6 +79,7 @@ comp_diagnostics <- function(fit, file = NULL, ess_min = 1000,
     stringsAsFactors = FALSE)
 
   out <- list(verdict = verdict, n_draws = nrow(model$Sol),
+              n_chains = max(1, length(lengths)),
               ess = ess, autocorr = ac, heidel = heidel,
               fixed_original = if (inherits(fit, "comp_animal"))
                 fixed_original_units(fit) else NULL)
@@ -100,10 +104,12 @@ comp_diagnostics <- function(fit, file = NULL, ess_min = 1000,
 
 #' @export
 print.comp_diagnostics <- function(x, ...) {
-  cat("MCMC diagnostics (", x$n_draws, " kept draws)\n\n", sep = "")
+  cat("MCMC diagnostics (", x$n_draws, " kept draws",
+      if (isTRUE(x$n_chains > 1)) paste0(" from ", x$n_chains, " chains"),
+      ")\n\n", sep = "")
   print.data.frame(x$verdict, row.names = FALSE, right = FALSE)
   if (any(x$verdict$status == "CHECK")) {
-    cat("\nSome checks failed: run a longer chain, thin more, or both.\n")
+    cat("\nSome checks failed.\n")
   }
   if (!is.null(x$fixed_original)) {
     cat("\n--- Fixed effects in original units ---\n")
@@ -122,7 +128,7 @@ print.comp_diagnostics <- function(x, ...) {
   invisible(x)
 }
 
-# Fixed effects of a comp_animal fit in original units (internal): undoes
+# Fixed effects of a comp_animal fit in original units: undoes
 # scale_covariates and the rescaling of Gaussian outside traits, draw by
 # draw, and reports posterior means and 95% HPD intervals. NULL when
 # nothing was rescaled.

@@ -4,7 +4,7 @@
 \alias{comp_diagnostics}
 \title{Convergence diagnostics for a fitted model}
 \usage{
-comp_diagnostics(fit, file = NULL, ess_min = 1000, autocorr_max = 0.1)
+comp_diagnostics(fit, file = NULL, ess_min = 400, autocorr_max = 0.1)
 }
 \arguments{
 \item{fit}{A \code{comp_animal} fit, or any MCMCglmm model.}
@@ -15,8 +15,7 @@ plots of \code{Sol} and \code{VCV} to \verb{<file>_traces.pdf}.}
 
 \item{ess_min}{Effective sample sizes below this are flagged.}
 
-\item{autocorr_max}{Lag-1 autocorrelations (between kept draws) above
-this are flagged.}
+\item{autocorr_max}{Lag-1 autocorrelations above this are flagged.}
 }
 \value{
 An object of class \code{comp_diagnostics}: a list with the \code{verdict}
@@ -26,25 +25,11 @@ An object of class \code{comp_diagnostics}: a list with the \code{verdict}
 the report.
 }
 \description{
-Runs the usual checks on an MCMC chain in one call and puts a short
-verdict first: the smallest effective sample size, the largest lag-1
-autocorrelation and any Heidelberger-Welch failures, each compared with
-a threshold. The full tables follow: effective sample
-sizes and autocorrelations of the fixed effects (\code{Sol}) and variance
-components (\code{VCV}), and Heidelberger-Welch tests of the variance
-components. For MCMCglmm's own summary of the model, use \code{summary(fit)}.
-}
-\details{
-When covariates were scaled (\code{scale_covariates = TRUE}) or a Gaussian
-outside trait was rescaled (\verb{traits =}), the fixed effects are also
-reported back in the original units: slopes per unit of the covariate,
-and intercepts and slopes of each outside trait in its own units. The
-ilr coordinates have no original units, so their effects stay on the
-ilr scale. Effects for Poisson or threshold traits stay on the latent
-scale; the QGglmm package converts those to the observed scale.
-
-Parameters that never change, such as the residual variance of a
-threshold trait (fixed at 1), are left out of the verdict.
+Effective sample sizes, lag-1 autocorrelations and Heidelberger-Welch
+tests of the fixed effects and variance components, with a verdict
+first. Fixed effects of scaled covariates and Gaussian outside traits
+are also given in original units. Parameters fixed by the model are
+left out.
 }
 \examples{
 \donttest{
@@ -56,3 +41,13 @@ fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
 comp_diagnostics(fit)
 }
 }
+\seealso{
+\code{vignette("priors-convergence")}.
+
+Other convergence and prior checks:
+\code{\link{comp_gelman}()},
+\code{\link{comp_prior_check}()},
+\code{\link{comp_prior_sensitivity}()},
+\code{\link{plot.comp_prior_check}()}
+}
+\concept{convergence and prior checks}

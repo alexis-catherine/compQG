@@ -1,7 +1,4 @@
 # Simulation of pedigrees and compositional phenotypes with known parameters.
-# Moved from sim_compGLMM.R sections 4 and 7 (sim_pedigree, true_params,
-# make_p0, sim_data). The study drivers (run_rep, run_S3, ...) stay with the
-# paper, not the package.
 
 #' Simulate a pedigree
 #'
@@ -16,6 +13,7 @@
 #' @return A data frame with columns `animal`, `dam`, `sire` and `gen`,
 #'   ordered so that parents come before offspring. Founders have `NA`
 #'   parents.
+#' @family simulation
 #' @export
 #' @examples
 #' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
@@ -69,6 +67,7 @@ simulate_pedigree <- function(n_gen = 4, n_per_gen = 500, n_sires = 50,
 #' @return A list of class `comp_params` with `mu` (ilr-scale mean), `VA`
 #'   and `VR` (ilr-scale additive genetic and residual covariances),
 #'   `basis`, and `centre`.
+#' @family simulation
 #' @export
 #' @examples
 #' tp <- comp_params(c(a = 0.5, b = 0.3, c = 0.15, d = 0.05))
@@ -108,24 +107,71 @@ comp_params <- function(centre = c(0.45, 0.30, 0.20, 0.05), h2 = 0.3,
 #'
 #' Draws breeding values and residuals on the ilr scale from `params`,
 #' maps them to proportions, and optionally adds multinomial count sampling
-#' (with zeros replaced by [replace_zeros()]).
+#' (with zeros replaced by [comp_replace_zeros()]).
+#'
+#' Besides the basic design (one record per individual), this can simulate
+#' the designs that [fit_comp_animal()] fits, with known answers for
+#' recovery and power studies:
+#'
+#' * repeated records (`n_records`), with a permanent-environment effect
+#'   (`VPE`), for `fit_comp_animal(repeated = TRUE)`;
+#' * random regression on age (`ages`, `VA_slope`), for
+#'   `fit_comp_animal(age = "age", age_order = 1, repeated = TRUE)`;
+#' * groups such as the sexes (`groups`, `rG_groups`), for
+#'   `fit_comp_animal(by = "group")`;
+#' * maternal genetic effects (`VM`), for `fit_comp_animal(maternal =
+#'   TRUE)`.
+#'
+#' The true values of the summaries that [compQG()] reports for these
+#' designs, named as it names them, are attached as `attr(x, "truth")`
+#' where they are simple to state: per-age `VA_logratio` and
+#' `h2_logratio` for random regression, and the cross-group genetic
+#' correlation of each log-ratio for groups.
 #'
 #' @param pedigree Pedigree with columns id, dam, sire (in that order),
 #'   parents before offspring, e.g. from [simulate_pedigree()].
-#' @param params Output of [comp_params()].
+#' @param params Output of [comp_params()]. With `groups`, ignored.
 #' @param counts If `NULL`, proportions are observed without error.
-#'   Otherwise, the mean sequencing or counting depth; each individual's
+#'   Otherwise, the mean sequencing or counting depth; each record's
 #'   depth varies lognormally around it.
 #' @param delta Zero replacement value, used only with `counts`.
+#' @param phenotyped Optional ids of the individuals to return. Default:
+#'   everyone in the pedigree.
 #' @param VM Optional maternal genetic covariance matrix on the ilr scale,
 #'   the same size as `params$VA`. Each record then also carries its dam's
 #'   maternal genetic value, as fitted by
 #'   `fit_comp_animal(maternal = TRUE)`.
-#' @param phenotyped Optional ids of the individuals to return. Default:
-#'   everyone in the pedigree.
-#' @return A data frame with an `animal` column and one column of
-#'   proportions per part. The true breeding values (ilr scale) and
-#'   `params` are attached as attributes `"breeding_values"` and `"params"`.
+#' @param n_records Number of records per individual.
+#' @param VPE With `n_records > 1`, an optional permanent-environment
+#'   covariance matrix on the ilr scale, shared by all records of an
+#'   individual. `params$VR` is then the variance between records of the
+#'   same individual.
+#' @param ages Optional ages of the records, one per record (length
+#'   `n_records`); returned in an `age` column. With `VA_slope`, the
+#'   genetic values change linearly with age.
+#' @param VA_slope With `ages`, the covariance matrix (ilr scale) of the
+#'   genetic slopes on age. Genetic values follow `a0 + phi1(t) a1`, where
+#'   `phi1` is the normalised first-degree Legendre polynomial of age over
+#'   the range of `ages` (as `fit_comp_animal(age = )` uses), `a0` has
+#'   covariance `params$VA` and `a1` covariance `VA_slope`, independent of
+#'   `a0`. `params$VA` is then the genetic variance at the middle of the
+#'   age range.
+#' @param groups Optional named list of [comp_params()] objects, one per
+#'   group (such as `list(F = pF, M = pM)`), with the same parts and
+#'   basis. Each individual is assigned a group at random, returned in a
+#'   `group` column, and gets that group's mean, genetic and residual
+#'   matrices.
+#' @param rG_groups With `groups`, the genetic correlation between groups:
+#'   the genetic values of groups `i` and `j` have covariance
+#'   `rG_groups * S_i S_j'`, where `S` is the symmetric square root of
+#'   each group's `VA`. With equal matrices, every log-ratio then has
+#'   cross-group genetic correlation `rG_groups`.
+#' @return A data frame with an `animal` column (plus `record`, `age` or
+#'   `group` columns where used) and one column of proportions per part.
+#'   The true breeding values (ilr scale) and `params` are attached as
+#'   attributes `"breeding_values"` and `"params"`.
+#' @seealso `vignette("repeated-measures")` and `vignette("model-extensions")` for simulated designs.
+#' @family simulation
 #' @export
 #' @examples
 #' set.seed(1)
@@ -133,49 +179,209 @@ comp_params <- function(centre = c(0.45, 0.30, 0.20, 0.05), h2 = 0.3,
 #' dat <- simulate_comp(ped, comp_params())
 #' head(dat)
 #' summary(rowSums(dat[-1]))
+#'
+#' # Three records per individual at ages 1, 2 and 3, with genetic slopes
+#' tp <- comp_params()
+#' long <- simulate_comp(ped, tp, n_records = 3, VPE = 0.2 * tp$VR,
+#'                       ages = 1:3, VA_slope = 0.5 * tp$VA)
+#' head(long)
+#' head(attr(long, "truth"))
 simulate_comp <- function(pedigree, params = comp_params(), counts = NULL,
-                          delta = 1e-3, phenotyped = NULL, VM = NULL) {
+                          delta = 1e-3, phenotyped = NULL, VM = NULL,
+                          n_records = 1, VPE = NULL, ages = NULL,
+                          VA_slope = NULL, groups = NULL, rG_groups = 1) {
+  if (!is.null(groups)) {
+    if (!is.list(groups) || length(groups) < 2 || is.null(names(groups)) ||
+        !all(vapply(groups, inherits, logical(1), "comp_params"))) {
+      stop("`groups` must be a named list of at least two comp_params() ",
+           "objects.", call. = FALSE)
+    }
+    same <- vapply(groups, function(g)
+      isTRUE(all.equal(g$basis, groups[[1]]$basis)), logical(1))
+    if (!all(same)) {
+      stop("Every group in `groups` must use the same parts and basis.",
+           call. = FALSE)
+    }
+    if (!is.numeric(rG_groups) || length(rG_groups) != 1 ||
+        abs(rG_groups) > 1) {
+      stop("`rG_groups` must be a single number between -1 and 1.",
+           call. = FALSE)
+    }
+    if (!is.null(ages)) {
+      stop("`groups` cannot yet be combined with `ages`, as in ",
+           "fit_comp_animal().", call. = FALSE)
+    }
+    params <- groups[[1]]
+  }
   if (!inherits(params, "comp_params")) {
     stop("`params` must come from comp_params().", call. = FALSE)
   }
+  if (length(n_records) != 1 || n_records < 1 || n_records != round(n_records)) {
+    stop("`n_records` must be a whole number, at least 1.", call. = FALSE)
+  }
+  if (!is.null(VPE) && n_records < 2) {
+    stop("`VPE` needs `n_records` of at least 2.", call. = FALSE)
+  }
+  if (!is.null(ages) && length(ages) != n_records) {
+    stop("`ages` must give one age per record (`n_records` values).",
+         call. = FALSE)
+  }
+  if (!is.null(VA_slope) && is.null(ages)) {
+    stop("`VA_slope` needs `ages`.", call. = FALSE)
+  }
   ped <- check_pedigree(pedigree)
   k <- length(params$mu)
-  a <- MCMCglmm::rbv(ped, params$VA)            # rows in pedigree order
+  check_square <- function(M, what) {
+    M <- as.matrix(M)
+    if (!identical(dim(M), c(k, k))) {
+      stop("`", what, "` must be a ", k, " x ", k, " matrix on the ilr scale.",
+           call. = FALSE)
+    }
+    M
+  }
   keep <- if (is.null(phenotyped)) seq_len(nrow(ped)) else
     which(ped$animal %in% phenotyped)
   n <- length(keep)
-  e <- MASS::mvrnorm(n, rep(0, k), params$VR)
-  Z <- sweep(a[keep, , drop = FALSE] + e, 2, params$mu, "+")
-  if (!is.null(VM)) {
-    # Maternal genetic values: each record gets its dam's value; records
-    # with an unknown dam get an independent draw.
-    VM <- as.matrix(VM)
-    if (!identical(dim(VM), c(k, k))) {
-      stop("`VM` must be a ", k, " x ", k, " matrix on the ilr scale.",
-           call. = FALSE)
+
+  # Genetic values of each phenotyped individual: one k-vector (basic),
+  # intercept and slope (ages), or one k-vector per group (groups).
+  group <- NULL
+  if (!is.null(groups)) {
+    G <- length(groups)
+    roots <- lapply(groups, function(g) {
+      e <- eigen(g$VA, symmetric = TRUE)
+      e$vectors %*% (sqrt(pmax(e$values, 0)) * t(e$vectors))
+    })
+    G_full <- matrix(0, k * G, k * G)
+    for (i in seq_len(G)) for (j in seq_len(G)) {
+      bi <- (i - 1) * k + seq_len(k)
+      bj <- (j - 1) * k + seq_len(k)
+      G_full[bi, bj] <- if (i == j) groups[[i]]$VA else
+        rG_groups * roots[[i]] %*% t(roots[[j]])
     }
+    a <- MCMCglmm::rbv(ped, G_full)
+    group <- sample(names(groups), n, replace = TRUE)
+    gi <- match(group, names(groups))
+    a_own <- t(vapply(seq_len(n), function(r)
+      a[keep[r], (gi[r] - 1) * k + seq_len(k)], numeric(k)))
+    mu <- t(vapply(groups, function(g) g$mu, numeric(k)))[gi, , drop = FALSE]
+  } else if (!is.null(VA_slope)) {
+    VA_slope <- check_square(VA_slope, "VA_slope")
+    K <- rbind(cbind(params$VA, matrix(0, k, k)),
+               cbind(matrix(0, k, k), VA_slope))
+    a <- MCMCglmm::rbv(ped, K)
+    a_own <- a[keep, , drop = FALSE]
+    mu <- matrix(params$mu, n, k, byrow = TRUE)
+  } else {
+    a <- MCMCglmm::rbv(ped, params$VA)            # rows in pedigree order
+    a_own <- a[keep, , drop = FALSE]
+    mu <- matrix(params$mu, n, k, byrow = TRUE)
+  }
+
+  # Maternal genetic values: each individual gets its dam's value; those
+  # with an unknown dam get an independent draw.
+  M <- matrix(0, n, k)
+  am <- NULL
+  if (!is.null(VM)) {
+    VM <- check_square(VM, "VM")
     am <- MCMCglmm::rbv(ped, VM)
     rownames(am) <- ped$animal
     dam <- ped$dam[keep]
     known <- !is.na(dam) & dam %in% ped$animal
     M <- MASS::mvrnorm(n, rep(0, k), VM)
     M[known, ] <- am[dam[known], , drop = FALSE]
-    Z <- Z + M
   }
+  pe <- if (is.null(VPE)) matrix(0, n, k) else
+    MASS::mvrnorm(n, rep(0, k), check_square(VPE, "VPE"))
+
+  # Records: one block of n rows per record number.
+  rec <- rep(seq_len(n_records), each = n)
+  ind <- rep(seq_len(n), times = n_records)
+  N <- length(rec)
+  genetic <- a_own[ind, seq_len(k), drop = FALSE]
+  phi <- NULL
+  if (!is.null(ages)) {
+    age_rec <- ages[rec]
+    info <- list(order = 1, range = range(ages))
+    phi <- legendre_basis(age_rec, info)[, 2]
+    if (!is.null(VA_slope)) {
+      genetic <- genetic + phi * a_own[ind, k + seq_len(k), drop = FALSE]
+    }
+  }
+  E <- if (is.null(groups)) {
+    MASS::mvrnorm(N, rep(0, k), params$VR)
+  } else {
+    E <- matrix(0, N, k)
+    for (g in names(groups)) {
+      rows <- which(group[ind] == g)
+      if (length(rows)) {
+        E[rows, ] <- MASS::mvrnorm(length(rows), rep(0, k), groups[[g]]$VR)
+      }
+    }
+    E
+  }
+  E <- matrix(E, N, k)
+  Z <- mu[ind, , drop = FALSE] + genetic + M[ind, , drop = FALSE] +
+    pe[ind, , drop = FALSE] + E
   Y <- comp_ilr_inv(Z, params$basis)
   if (!is.null(counts)) {
-    depth <- pmax(10, round(counts * exp(rnorm(n, 0, 0.3))))
-    C <- t(vapply(seq_len(n), function(i) rmultinom(1, depth[i], Y[i, ]),
+    depth <- pmax(10, round(counts * exp(rnorm(N, 0, 0.3))))
+    C <- t(vapply(seq_len(N), function(i) rmultinom(1, depth[i], Y[i, ]),
                   numeric(ncol(Y))))
     colnames(C) <- colnames(Y)
-    Y <- suppressMessages(replace_zeros(closure(C), delta))
+    Y <- suppressMessages(comp_replace_zeros(closure(C), delta))
   }
   colnames(Y) <- names(params$centre)
-  out <- data.frame(animal = ped$animal[keep], Y, stringsAsFactors = FALSE)
+  out <- data.frame(animal = ped$animal[keep][ind], stringsAsFactors = FALSE)
+  if (n_records > 1) out$record <- rec
+  if (!is.null(ages)) out$age <- ages[rec]
+  if (!is.null(groups)) out$group <- group[ind]
+  out <- cbind(out, as.data.frame(Y))
   rownames(a) <- ped$animal
   attr(out, "breeding_values") <- a
   attr(out, "params") <- params
   if (!is.null(VM)) attr(out, "maternal_values") <- am
+  design <- c(if (n_records > 1) "repeated", if (!is.null(VA_slope)) "age",
+              if (!is.null(groups)) "groups", if (!is.null(VM)) "maternal")
+  attr(out, "design") <- if (length(design)) design else "basic"
+
+  # True values of the summaries compQG() reports for these designs.
+  basis <- params$basis
+  pr <- pair_index(nrow(basis))
+  lab <- paste0(rownames(basis)[pr[, 1]], "/", rownames(basis)[pr[, 2]])
+  truth <- NULL
+  if (!is.null(VA_slope)) {
+    VR_other <- params$VR + (if (is.null(VPE)) 0 else VPE) +
+      (if (is.null(VM)) 0 else VM)
+    u <- sort(unique(ages))
+    phis <- legendre_basis(u, list(order = 1, range = range(ages)))[, 2]
+    truth <- unlist(lapply(seq_along(u), function(i) {
+      VA_t <- params$VA + phis[i]^2 * VA_slope
+      va <- variation_matrix(VA_t, basis)[pr]
+      vp <- variation_matrix(VA_t + VR_other, basis)[pr]
+      stats::setNames(c(va, va / vp),
+                      paste0("age=", u[i], ":",
+                             rep(c("VA_logratio[", "h2_logratio["),
+                                 each = length(lab)), lab, "]"))
+    }))
+  }
+  if (!is.null(groups)) {
+    gp <- pair_index(length(groups))
+    gn <- names(groups)
+    truth <- unlist(lapply(seq_len(nrow(gp)), function(r) {
+      i <- gp[r, 1]; j <- gp[r, 2]
+      bi <- (i - 1) * k + seq_len(k); bj <- (j - 1) * k + seq_len(k)
+      W <- crossprod(basis, vapply(seq_len(nrow(pr)), function(q) {
+        w <- numeric(nrow(basis)); w[pr[q, 1]] <- 1; w[pr[q, 2]] <- -1; w
+      }, numeric(nrow(basis))))
+      cv <- colSums(W * (G_full[bi, bj] %*% W))
+      vi <- colSums(W * (G_full[bi, bi] %*% W))
+      vj <- colSums(W * (G_full[bj, bj] %*% W))
+      stats::setNames(cv / sqrt(vi * vj),
+                      paste0("rG_", gn[i], "_", gn[j], "[", lab, "]"))
+    }))
+  }
+  if (!is.null(truth)) attr(out, "truth") <- truth
   out
 }
 
@@ -210,6 +416,7 @@ simulate_comp <- function(pedigree, params = comp_params(), counts = NULL,
 #'   `attr(x, "trait_truth")`, named as in [compQG()] output. For Poisson
 #'   and threshold traits, and when QGglmm is installed, they include the
 #'   observed-scale `h2_obs_trait` and `mean_obs_trait`.
+#' @family simulation
 #' @export
 #' @examples
 #' set.seed(1)
@@ -227,6 +434,11 @@ simulate_trait <- function(data, pedigree, name = "x", h2 = 0.4,
   bv <- attr(data, "breeding_values")
   if (is.null(params) || is.null(bv)) {
     stop("`data` must come from simulate_comp().", call. = FALSE)
+  }
+  if (any(c("repeated", "age", "groups") %in% attr(data, "design"))) {
+    stop("simulate_trait() works on one record per individual without ",
+         "`groups` or `ages`; add the trait before repeating records.",
+         call. = FALSE)
   }
   if (h2 <= 0 || h2 >= 1 || R2_genetic < 0 || R2_genetic > 1) {
     stop("`h2` must be in (0, 1) and `R2_genetic` in [0, 1].", call. = FALSE)
@@ -254,7 +466,7 @@ simulate_trait <- function(data, pedigree, name = "x", h2 = 0.4,
 
   # True values, named as compQG() names them.
   g <- s * drop(VAz %*% w)                               # Cov_A(z, x)
-  bt <- to_proportion_scale(params$mu, params$VA, params$VR, basis,
+  bt <- comp_to_proportion(params$mu, params$VA, params$VR, basis,
                             n_mc = 1e5)
   rg_prop <- drop(bt$J %*% g) / sqrt(diag(bt$VA) * VA)
   pr <- pair_index(length(parts))

@@ -20,7 +20,8 @@
 
 \item{sections}{For \code{type = "forest"}, which kinds of summary to show,
 one panel each. Names as in the printed summary: \code{"logratio"}
-(log-ratio h2), \code{"h2_prop"}, \code{"rG_prop"}, \code{"range"}, \code{"fixed"},
+(log-ratio h2), \code{"total"} (total heritability with maternal effects),
+\code{"h2_prop"}, \code{"rG_prop"}, \code{"range"}, \code{"fixed"},
 \code{"other"}, \code{"cross"}, \code{"trait_h2"}, \code{"trait_obs"}, \code{"trait_r2"},
 \code{"trait_prop"}, \code{"trait_lr"}, \code{"traits"}, \code{"user_logratio"},
 \code{"coord"}. The default shows log-ratio heritabilities and, when the
@@ -76,3 +77,12 @@ plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
 plot(s, type = "gmax")
 }
 }
+\seealso{
+Other results:
+\code{\link{compQG}()},
+\code{\link{comp_posterior}()},
+\code{\link{plot.comp_animal}()},
+\code{\link{summary.comp_animal}()},
+\code{\link{tidy.comp_animal}()}
+}
+\concept{results}

@@ -1,7 +1,4 @@
-# Summaries of genetic parameters. Moved from sim_compGLMM.R sections 2-3
-# (backtransform, summarise_params, posterior_summaries). The parts of
-# summarise_params() that compare against a known truth (gmax_cos, h2_cref,
-# per-coordinate h2) were left with the simulation study.
+# Summaries of genetic parameters.
 
 #' Genetic parameters on the proportion scale
 #'
@@ -41,12 +38,13 @@
 #' @param fixed_variance `"exclude"` or `"include"`; see Details.
 #' @return A list with `VA` and `VP` (proportion-scale covariance
 #'   matrices), `h2`, `rG`, and `mean` (mean composition).
+#' @family composition tools
 #' @export
 #' @examples
 #' tp <- comp_params(c(0.5, 0.3, 0.195, 0.005), var_amount = 1)
 #' set.seed(1)
-#' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
-#' to_proportion_scale(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
+#' comp_to_proportion(tp$mu, tp$VA, tp$VR, tp$basis, "exact")$h2
+#' comp_to_proportion(tp$mu, tp$VA, tp$VR, tp$basis, "delta")$h2
 #'
 #' # From a fitted model: plug in the posterior means. compQG() does this
 #' # for every posterior draw instead, which also gives intervals.
@@ -61,9 +59,9 @@
 #' VA <- matrix(V[seq_len(k^2)], k, k)
 #' VR <- matrix(V[k^2 + seq_len(k^2)], k, k)
 #' mu <- colMeans(fit$model$Sol[, seq_len(k)])  # the k intercepts
-#' to_proportion_scale(mu, VA, VR, fit$basis)$h2
+#' comp_to_proportion(mu, VA, VR, fit$basis)$h2
 #' }
-to_proportion_scale <- function(mu, VA, VR, basis,
+comp_to_proportion <- function(mu, VA, VR, basis,
                                 method = c("exact", "delta"), n_mc = 1e5,
                                 fixed_variance = c("exclude", "include")) {
   method <- match.arg(method)
@@ -108,8 +106,8 @@ to_proportion_scale <- function(mu, VA, VR, basis,
        mean = Ey, J = EJ)
 }
 
-# All summaries for one set of parameters, as a named numeric vector
-# (internal). `V` is a named list of ilr-scale covariance matrices, one per
+# All summaries for one set of parameters, as a named numeric vector.
+# `V` is a named list of ilr-scale covariance matrices, one per
 # variance component, with the additive genetic one called "animal".
 # `gmax_ref` fixes the arbitrary sign of the leading eigenvector.
 comp_summaries <- function(mu, V, basis, prop_method = "exact",
@@ -160,6 +158,15 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
     x
   }))
 
+  # Total heritability with a maternal genetic effect (Willham 1972):
+  # (V_A + 1.5 C_AM + 0.5 V_M) / V_P, with C_AM = 0 as fitted.
+  h2_total <- NULL
+  if (!is.null(V$maternal)) {
+    h2_total <- (variation_matrix(VA, basis)[pr] +
+                   0.5 * variation_matrix(V$maternal, basis)[pr]) / TP
+    names(h2_total) <- paste0("h2_total_logratio[", pair_lab, "]")
+  }
+
   # Range of heritability over all log-contrasts: eigenvalues of VP^-1 VA
   ev <- Re(eigen(solve(VP, VA), only.values = TRUE)$values)
 
@@ -169,19 +176,48 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
   if (!is.null(gmax_ref) && sum(gmax * gmax_ref) < 0) gmax <- -gmax
   names(gmax) <- paste0("gmax[", parts, "]")
 
-  # Pass only the random-effect variance; to_proportion_scale() adds the
+  # Pass only the random-effect variance; comp_to_proportion() adds the
   # fixed-effect variance itself when asked to.
   VR_all <- Reduce(`+`, V) - VA
-  bt <- to_proportion_scale(mu, VA, VR_all, basis, prop_method, n_mc,
+  bt <- comp_to_proportion(mu, VA, VR_all, basis, prop_method, n_mc,
                             fixed_variance)
   h2_prop <- bt$h2
   names(h2_prop) <- paste0("h2_prop[", parts, "]")
+  # Evolvability. A log-ratio is on the log scale, so its additive genetic
+  # variance is already mean-standardised (Houle 1992). For proportions,
+  # the coefficient of additive genetic variation, 100 sqrt(V_A) / mean.
+  va_lr <- stats::setNames(variation_matrix(VA, basis)[pr],
+                           paste0("VA_logratio[", pair_lab, "]"))
+  cva_prop <- stats::setNames(100 * sqrt(diag(bt$VA)) / bt$mean,
+                              paste0("CVA_prop[", parts, "]"))
   rG_prop <- bt$rG[pr]
   names(rG_prop) <- paste0("rG_prop[", pair_lab, "]")
 
+  # Repeatability with repeated records: the share of variance that stays
+  # with the individual across its records (genetic, permanent environment
+  # and, if fitted, maternal).
+  rep_out <- NULL
+  if ("permanent" %in% names(V)) {
+    ind_terms <- intersect(c("animal", "permanent", "maternal"), names(V))
+    V_ind <- Reduce(`+`, V[ind_terms])
+    rep_lr <- variation_matrix(V_ind, basis)[pr] / TP
+    names(rep_lr) <- paste0("rep_logratio[", pair_lab, "]")
+    bt_ind <- comp_to_proportion(mu, V_ind, Reduce(`+`, V) - V_ind, basis,
+                                  prop_method, n_mc, fixed_variance)
+    rep_prop <- stats::setNames(bt_ind$h2, paste0("rep_prop[", parts, "]"))
+    rep_coord <- if (coords) {
+      x <- diag(V_ind) / diag(VP)
+      lab <- attr(basis, "contrasts")
+      if (is.null(lab)) lab <- contrast_labels(basis)
+      stats::setNames(x, paste0("rep_coord[", lab, "]"))
+    }
+    rep_out <- c(rep_lr, rep_prop, rep_coord)
+  }
+
   c(h2_min = min(ev), h2_max = max(ev),
     gmax_share = eg$values[1] / sum(eg$values),
-    h2_lr, prop_other, r2_fixed, gmax, h2_prop, rG_prop,
+    h2_lr, h2_total, va_lr, prop_other, r2_fixed, gmax, h2_prop, cva_prop,
+    rG_prop, rep_out,
     if (coords) coord_summaries(VA, VP, basis),
     if (!is.null(logratios)) logratio_summaries(VA, VP, basis, logratios,
                                                 skip_h2 = names(h2_lr)),
@@ -191,8 +227,8 @@ comp_summaries <- function(mu, V, basis, prop_method = "exact",
                                              observed, fixed_variance))
 }
 
-# Summaries for outside traits modelled jointly with the composition
-# (internal). `V` and `mu` cover the k ilr coordinates, then the traits;
+# Summaries for outside traits modelled jointly with the composition.
+# `V` and `mu` cover the k ilr coordinates, then the traits;
 # `bt` is the composition's proportion-scale back-transformation, whose
 # mean Jacobian E[J] maps genetic covariances with the coordinates to
 # genetic covariances with the proportions.
@@ -250,14 +286,8 @@ trait_summaries <- function(V, mu, basis, traits, bt, logratios = NULL,
   c(unlist(out), between)
 }
 
-# Observed-scale heritability and mean of non-Gaussian outside traits, via
-# QGglmm (internal). `observed` names the traits to convert, with their
-# QGglmm model ("Poisson.log" or "binom1.probit"). The latent variance
-# passed as var.p leaves out the fixed residual of a threshold trait,
-# because QGglmm's probit link adds that unit variance itself. With
-# fixed_variance = "include", QGglmm integrates over each record's
-# fixed-effect prediction; otherwise the latent mean is the average
-# prediction, so the result is conditional on the covariates.
+# Observed-scale h2 and mean of Poisson and binary traits via QGglmm. For
+# probit, var.p leaves out the fixed unit residual, which QGglmm adds.
 observed_summaries <- function(V, mu, k, traits, observed, fixed_variance) {
   VP <- Reduce(`+`, V)
   out <- lapply(names(observed), function(x) {
@@ -280,126 +310,83 @@ observed_summaries <- function(V, mu, k, traits, observed, fixed_variance) {
 
 #' Posterior distribution of compositional genetic summaries
 #'
-#' Computes, for each posterior draw of a [fit_comp_animal()] model:
+#' Computes every summary reported by [compQG()] for each posterior draw of
+#' a [fit_comp_animal()] model. The rows are listed under Value in
+#' [compQG()] and explained in `vignette("reading-output")`.
 #'
-#' * `h2_logratio[a/b]`: heritability of each pairwise log-ratio.
-#' * `prop_<effect>_logratio[a/b]`: for each extra random effect in the
-#'   model, the share of that log-ratio's variance it explains.
-#' * `h2_min`, `h2_max`: smallest and largest heritability over all
-#'   log-contrasts. As estimates these are biased apart (eigenvalue
-#'   spreading), so read them as a range, not as point estimates.
-#' * `gmax_share`, `gmax[part]`: share of additive genetic variance on the
-#'   leading genetic direction, and that direction's clr loadings.
-#' * `h2_prop[part]`, `rG_prop[a/b]`: heritability and genetic correlations
-#'   on the proportion scale (see [to_proportion_scale()]).
-#'
-#' With `by`, every summary is computed separately for each group and its
-#' name starts with the group, such as `F:h2_logratio[a/b]`. In addition,
-#' `rG_F_M[a/b]` is the genetic correlation of the log-ratio `log(a/b)`
-#' between groups `F` and `M`: 1 means the log-ratio is genetically the
-#' same trait in both.
-#'
-#' None of these depend on the ilr basis used to fit the model. The
-#' phenotypic variance is the sum of all variance components and excludes
-#' variance explained by fixed effects.
-#'
-#' When the model has covariates, the proportion-scale summaries are
-#' averaged over the covariate values of the records in the data, not
-#' evaluated at the model intercept.
-#'
-#' The `"exact"` proportion-scale summaries use Monte Carlo draws, so they
-#' change slightly from run to run unless the seed is fixed. The seed used
-#' is stored in the result and printed by [compQG()].
+#' The phenotypic variance is the sum of the variance components. With
+#' covariates, the proportion-scale summaries average over the records'
+#' fixed-effect predictions. Only `coords` summaries depend on the basis.
 #'
 #' @param fit A `comp_animal` object.
-#' @param prop_method Back-transformation method for the proportion scale.
-#' @param n_draws Number of posterior draws to use, evenly spaced.
-#'   Default: all of them.
-#' @param n_mc Monte Carlo sample size per draw for `prop_method = "exact"`.
-#' @param fixed_variance `"exclude"` (default) for conditional
-#'   heritabilities, where variance explained by covariates and group means
-#'   is left out of the phenotypic variance; `"include"` to count it. With
-#'   `by`, the variance between group means is never included, because each
-#'   group is summarised separately.
+#' @param prop_method Back-transformation to the proportion scale:
+#'   `"exact"` (Monte Carlo) or `"delta"` (first order; poor for rare
+#'   parts).
+#' @param n_draws Number of evenly spaced posterior draws to use. Default:
+#'   all.
+#' @param n_mc Monte Carlo draws per posterior draw for `"exact"`.
+#' @param fixed_variance `"exclude"` for heritabilities conditional on the
+#'   fixed effects, or `"include"` to count fixed-effect variance in the
+#'   phenotypic variance. With covariates, `R2_fixed_logratio[a/b]` gives
+#'   the share either way (Nakagawa and Schielzeth 2013).
+#' @param coords If `TRUE`, add the heritability of each ilr coordinate,
+#'   `h2_coord[...]`, and their genetic correlations, `rG_coord[...]`.
+#'   These depend on the basis; use a basis from [comp_sbp_basis()].
+#' @param logratios Log-ratios to add, such as `c("fat/water",
+#'   "fat+prot/lcts")`, where `+` takes a geometric mean. Adds their
+#'   heritabilities and pairwise genetic correlations, `rG_logratio[...]`.
+#' @param observed If `TRUE`, add Poisson and binary threshold traits on
+#'   the observed scale with QGglmm (de Villemereuil et al. 2016):
+#'   `h2_obs_trait[x]` and `mean_obs_trait[x]`.
+#' @param ages For random regression fits, the ages at which to report
+#'   every summary. Default: each distinct age if there are at most eight,
+#'   otherwise six evenly spaced ages.
+#' @param seed Random seed. With `NULL`, one is drawn and stored in the
+#'   result as `seed`. The session's random numbers are not changed.
+#' @param cores Number of forked processes for the loop over draws (one on
+#'   Windows). Results do not depend on it.
+#' @references
+#' de Villemereuil P, Schielzeth H, Nakagawa S, Morrissey M (2016). General
+#' methods for evolutionary quantitative genetic inference from generalized
+#' mixed models. Genetics 204:1281-1294. \doi{10.1534/genetics.115.186536}
 #'
-#'   Whichever you choose, a model with covariates also reports
-#'   `R2_fixed_logratio[a/b]`: the share of each log-ratio's phenotypic
-#'   variance explained by the covariates (a marginal R-squared, after
-#'   Nakagawa and Schielzeth 2013). Counting fixed-effect variance lowers
-#'   that log-ratio's heritability by exactly this fraction, so it shows
-#'   how much the choice matters without fitting twice.
-#' @param coords If `TRUE`, also report `h2_coord[contrast]`, the
-#'   heritability of each ilr coordinate, labelled by the contrast it
-#'   represents. Unlike every other summary this depends on the basis, so
-#'   it is only meaningful when you chose the basis on purpose: balances
-#'   from [comp_sbp_basis()], or your own basis. With the default pivot
-#'   basis, only the first coordinate (the first part against all the
-#'   others) is free of the order of the parts; its heritability equals that
-#'   of the first part's centred log-ratio. A warning says so.
-#'
-#'   Also reports `rG_coord[contrast1 ~ contrast2]`, the genetic correlation
-#'   between each pair of coordinates. Balances are log-ratios of
-#'   geometric means, so these correlations are free of the unit-sum
-#'   constraint that distorts `rG_prop`; they do depend on which balances
-#'   you chose.
-#' @param logratios Optional character vector of log-ratios to report,
-#'   whatever basis was used, such as `c("fat/water", "prot/water")`. Each
-#'   is `"numerator/denominator"`; a side with several parts joined by `+`
-#'   means their geometric mean, so `"fat+prot/lcts"` is
-#'   log(g(fat, prot) / lcts). Adds `rG_logratio[a ~ b]`, the genetic
-#'   correlation between each pair, and `h2_logratio[...]` for any that are
-#'   not already among the pairwise log-ratios. Like the coordinates, these
-#'   are free of the unit-sum constraint, but they do not depend on the
-#'   basis.
-#' @param observed If `TRUE`, also report each Poisson or binary threshold
-#'   outside trait on the scale it was measured on (counts, or the 0/1
-#'   scale), using the QGglmm package (de Villemereuil et al. 2016):
-#'   `h2_obs_trait[x]`, the observed-scale heritability, and
-#'   `mean_obs_trait[x]`, the expected count or the prevalence. With
-#'   `fixed_variance = "include"`, QGglmm averages over every record's
-#'   fixed-effect prediction; otherwise it uses the average prediction.
-#'   Genetic correlations are not repeated: with these links the
-#'   observed-scale genetic covariances are the latent ones times one
-#'   factor per trait, so every `rG_*_trait` value already holds on the
-#'   observed scale. Ordinal traits with more than two categories are
-#'   skipped with a message.
-#' @param ages For a random regression model (`fit_comp_animal(age = )`),
-#'   the ages at which to report every summary. Rows are prefixed by the
-#'   age, as in `age=3:h2_logratio[a/b]`, and each model also gets
-#'   `VA_logratio[a/b]`, the additive genetic variance of each log-ratio,
-#'   and `rG_age=0_age=3[a/b]`, the genetic correlation of a log-ratio
-#'   between two ages. Default: every distinct age if there are at most
-#'   eight, otherwise six evenly spaced ages across the observed range.
-#' @param seed Seed for the Monte Carlo draws. With `NULL`, a seed is
-#'   chosen at random and reported. The random number stream of your
-#'   session is left as it was.
-#' @return A [coda::mcmc] object with one column per summary. The seed is
-#'   in `attr(x, "seed")`.
+#' Nakagawa S, Schielzeth H (2013). A general and simple method for
+#' obtaining R2 from generalized linear mixed-effects models. Methods in
+#' Ecology and Evolution 4:133-142. \doi{10.1111/j.2041-210x.2012.00261.x}
+#' @return A [coda::mcmc] object with one row per posterior draw used and
+#'   one column per summary, named as in [compQG()]. The seed is in
+#'   `attr(x, "seed")`; `prop_method`, `fixed_variance` and, for random
+#'   regression, `ages` are attributes too.
+#' @examples
+#' set.seed(1)
+#' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+#' dat <- simulate_comp(ped, comp_params())
+#' fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+#'                        pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+#' post <- comp_posterior(fit, prop_method = "delta", seed = 1)
+#' dim(post)
+#' # Posterior probability that log(p1/p2) is more heritable than log(p3/p4)
+#' mean(post[, "h2_logratio[p1/p2]"] > post[, "h2_logratio[p3/p4]"])
+#' @seealso `vignette("reading-output")`, which explains every summary.
+#' @family results
 #' @export
 comp_posterior <- function(fit, prop_method = c("exact", "delta"),
                            n_draws = NULL, n_mc = 5000, seed = NULL,
                            fixed_variance = c("exclude", "include"),
                            coords = FALSE, logratios = NULL,
-                           observed = FALSE, ages = NULL) {
-  if (!inherits(fit, "comp_animal")) {
-    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
-  }
+                           observed = FALSE, ages = NULL,
+                           cores = getOption("mc.cores", 1L)) {
+  check_fit(fit)
   fixed_share <- length(fit$covariates) > 0
   lr_weights <- if (is.null(logratios)) NULL else
     parse_logratios(logratios, rownames(fit$basis))
   prop_method <- match.arg(prop_method)
   fixed_variance <- match.arg(fixed_variance)
   if (coords && !isTRUE(fit$user_basis)) {
-    warning("Coordinate heritabilities depend on the basis, and this model ",
-            "used the default pivot basis, where coordinate j contrasts part ",
-            "j with the parts listed after it. Only the first coordinate ",
-            "does not depend on the order of `parts`. For contrasts chosen ",
-            "on purpose, fit with `basis = comp_sbp_basis(...)`.",
-            call. = FALSE)
+    warning("Coordinates of the default pivot basis depend on the order of ",
+            "`parts`; see comp_sbp_basis().", call. = FALSE)
   }
-  # Pick a seed if none was given. with_preserve_seed() and local_seed() put
-  # the session's random number stream back as it was, so calling this
-  # function never changes the random numbers the user gets afterwards.
+  # Leave the session's random number stream as it was.
   if (is.null(seed)) {
     seed <- withr::with_preserve_seed(sample.int(.Machine$integer.max, 1))
   }
@@ -435,7 +422,8 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
 
   if (!is.null(fit$age)) {
     post <- age_posterior(fit, idx, ages, V_mean, prop_method, n_mc,
-                          fixed_variance, coords, lr_weights, fixed_share)
+                          fixed_variance, coords, lr_weights, fixed_share,
+                          cores)
     out <- coda::mcmc(post)
     attr(out, "seed") <- seed
     attr(out, "prop_method") <- prop_method
@@ -444,7 +432,7 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
     return(out)
   }
 
-  post <- lapply(idx, function(s) {
+  post <- over_draws(idx, cores, function(s) {
     V <- fit_covariances(fit, model, s)
     mu_all <- if (use_predictions) {
       fixed_predictions(model, X, m, s)
@@ -476,35 +464,31 @@ comp_posterior <- function(fit, prop_method = c("exact", "delta"),
 }
 
 # QGglmm model for each outside trait that can be put on the observed
-# scale (internal). Gaussian traits need no conversion; ordinal threshold
+# scale. Gaussian traits need no conversion; ordinal threshold
 # traits with more than two categories are left out with a message.
 observed_models <- function(fit) {
   if (!requireNamespace("QGglmm", quietly = TRUE)) {
-    stop("`observed = TRUE` needs the QGglmm package: ",
-         "install.packages(\"QGglmm\").", call. = FALSE)
+    stop("`observed = TRUE` needs the QGglmm package.", call. = FALSE)
   }
   fam <- stats::setNames(fit$trait_family, fit$traits)
   ncat <- fit$trait_categories
   if (is.null(ncat)) ncat <- stats::setNames(rep(2L, length(fam)), names(fam))
   ordinal <- names(fam)[fam == "threshold" & ncat[names(fam)] > 2]
   if (length(ordinal)) {
-    message("Observed-scale summaries are not reported for ordinal trait(s) ",
-            "with more than two categories: ", paste(ordinal, collapse = ", "),
-            ". For those, see QGglmm::QGmvparams() with model = \"ordinal\".")
+    message("Skipping ordinal trait(s) on the observed scale: ",
+            paste(ordinal, collapse = ", "))
   }
   keep <- fam %in% c("poisson", "threshold") & !names(fam) %in% ordinal
   if (!any(keep)) {
     if (!length(ordinal)) {
-      message("No Poisson or binary threshold traits: `observed = TRUE` ",
-              "adds nothing (Gaussian traits are already on the observed ",
-              "scale).")
+      message("No Poisson or binary threshold traits to convert.")
     }
     return(NULL)
   }
   as.list(ifelse(fam[keep] == "poisson", "Poisson.log", "binom1.probit"))
 }
 
-# Covariance matrices for one group of a `by` model (internal): that group's
+# Covariance matrices for one group of a `by` model: that group's
 # block of the trait x group genetic matrix, the shared extra random
 # effects, and the group's own residual matrix. Without `by`, returns V.
 group_covariances <- function(V, level, fit) {
@@ -517,8 +501,8 @@ group_covariances <- function(V, level, fit) {
     list(units = V[[paste0("units:", level)]]))
 }
 
-# Genetic correlation of each pairwise log-ratio between every two groups
-# (internal). For log(y_i / y_j) the contrast in ilr coordinates is
+# Genetic correlation of each pairwise log-ratio between every two groups.
+# For log(y_i / y_j) the contrast in ilr coordinates is
 # w = Psi^T (e_i - e_j); its genetic covariance between groups a and b is
 # w' G_ab w. Basis-free, like the other log-ratio summaries.
 cross_group_rG <- function(G, basis, levels_by, traits = NULL) {
@@ -559,7 +543,7 @@ cross_group_rG <- function(G, basis, levels_by, traits = NULL) {
 }
 
 # Covariance across records of the fixed-effect predictions on the ilr
-# scale (internal). Zero when every record has the same mean.
+# scale. Zero when every record has the same mean.
 fixed_effect_cov <- function(mu, k) {
   if (!is.matrix(mu) || nrow(mu) < 2) return(matrix(0, k, k))
   M <- sweep(mu, 2, colMeans(mu))
@@ -567,7 +551,7 @@ fixed_effect_cov <- function(mu, k) {
 }
 
 # Heritability of each ilr coordinate and genetic correlation between each
-# pair, named by the contrasts they represent (internal). Only meaningful
+# pair, named by the contrasts they represent. Only meaningful
 # for a basis chosen on purpose.
 coord_summaries <- function(VA, VP, basis) {
   lab <- attr(basis, "contrasts")
@@ -576,7 +560,7 @@ coord_summaries <- function(VA, VP, basis) {
 }
 
 # h2 and pairwise rG of the log-contrasts in the columns of `W`, which holds
-# their weights on the ilr coordinates (internal). Rows of h2 whose names
+# their weights on the ilr coordinates. Rows of h2 whose names
 # are in `skip_h2` are left out (they are already reported).
 contrast_summaries <- function(VA, VP, W, labels, what, skip_h2 = NULL) {
   GA <- crossprod(W, VA %*% W)
@@ -593,7 +577,7 @@ contrast_summaries <- function(VA, VP, W, labels, what, skip_h2 = NULL) {
   c(h2, rG)
 }
 
-# Log-ratios named by the user (internal). The clr weights (a D x m matrix
+# Log-ratios named by the user. The clr weights (a D x m matrix
 # with columns summing to zero) are turned into weights on the ilr
 # coordinates, since a log-contrast c'clr(y) equals (B'c)'z.
 logratio_summaries <- function(VA, VP, basis, weights, skip_h2 = NULL) {
@@ -601,8 +585,8 @@ logratio_summaries <- function(VA, VP, basis, weights, skip_h2 = NULL) {
   contrast_summaries(VA, VP, W, colnames(weights), "logratio", skip_h2)
 }
 
-# Parse log-ratios like "fat/water" or "fat+prot / lcts" into clr weights
-# (internal): 1/r on each of the r numerator parts, -1/s on each of the s
+# Parse log-ratios like "fat/water" or "fat+prot / lcts" into clr weights:
+# 1/r on each of the r numerator parts, -1/s on each of the s
 # denominator parts, so each column is log(g(numerator) / g(denominator)).
 parse_logratios <- function(logratios, parts) {
   if (!is.character(logratios) || length(logratios) == 0 || anyNA(logratios)) {
@@ -643,8 +627,7 @@ parse_logratios <- function(logratios, parts) {
 # Covariance matrices of draw `s` of a fit, as draw_covariances() gives
 # them, but with a "shared" by-model rewritten in the "full" layout: one
 # (m * groups) genetic matrix with G0 + G_g on the diagonal blocks and G0
-# off the diagonal, so every later step treats both models alike
-# (internal).
+# off the diagonal, so every later step treats both models alike.
 fit_covariances <- function(fit, model, s) {
   V <- draw_covariances(model, s, fit$dims, fit$structures)
   if (!identical(fit$by_genetic, "shared")) return(V)
@@ -661,12 +644,13 @@ fit_covariances <- function(fit, model, s) {
   V
 }
 
-# Posterior summaries of a random regression model at chosen ages
-# (internal). The coefficient matrices C (coordinate fastest, then
+# Posterior summaries of a random regression model at chosen ages.
+# The coefficient matrices C (coordinate fastest, then
 # polynomial degree) become ilr-scale covariance matrices at age t through
 # Psi(t) C Psi(t)', with Psi(t) = phi(t)' (x) I_k.
 age_posterior <- function(fit, idx, ages, V_mean, prop_method, n_mc,
-                          fixed_variance, coords, lr_weights, fixed_share) {
+                          fixed_variance, coords, lr_weights, fixed_share,
+                          cores = 1) {
   info <- fit$age
   model <- fit$model
   basis <- fit$basis
@@ -701,11 +685,15 @@ age_posterior <- function(fit, idx, ages, V_mean, prop_method, n_mc,
     Xa
   })
 
+  # Each term has its own degree: nrow(V) / k coefficients per coordinate.
   at_age <- function(V, a) {
-    Psi <- kronecker(Phi[a, , drop = FALSE], diag(k))
     out <- V
     for (nm in names(V)) {
-      if (nrow(V[[nm]]) > k) out[[nm]] <- Psi %*% V[[nm]] %*% t(Psi)
+      d <- nrow(V[[nm]]) / k
+      if (d > 1) {
+        Psi <- kronecker(Phi[a, seq_len(d), drop = FALSE], diag(k))
+        out[[nm]] <- Psi %*% V[[nm]] %*% t(Psi)
+      }
     }
     if (!is.null(info$classes)) {
       cls <- as.character(age_class(ages[a], info$breaks))
@@ -721,18 +709,16 @@ age_posterior <- function(fit, idx, ages, V_mean, prop_method, n_mc,
   pr <- pair_index(nrow(basis))
   parts <- rownames(basis)
   pair_lab <- paste0(parts[pr[, 1]], "/", parts[pr[, 2]])
-  Psi_all <- kronecker(Phi, diag(k))
+  Psi_all <- kronecker(Phi[, seq_len(fit$dims[["animal"]] / k),
+                           drop = FALSE], diag(k))
 
-  post <- lapply(idx, function(s) {
+  post <- over_draws(idx, cores, function(s) {
     V <- fit_covariances(fit, model, s)
     per_age <- lapply(seq_along(ages), function(a) {
       Va <- at_age(V, a)
       mu <- fixed_predictions(model, X_age[[a]], k, s)
-      va <- stats::setNames(variation_matrix(Va$animal, basis)[pr],
-                            paste0("VA_logratio[", pair_lab, "]"))
-      x <- c(comp_summaries(mu, Va, basis, prop_method, n_mc, gmax_ref[[a]],
-                            fixed_variance, coords, lr_weights, fixed_share),
-             va)
+      x <- comp_summaries(mu, Va, basis, prop_method, n_mc, gmax_ref[[a]],
+                          fixed_variance, coords, lr_weights, fixed_share)
       names(x) <- paste0(labels[a], ":", names(x))
       x
     })
@@ -743,4 +729,14 @@ age_posterior <- function(fit, idx, ages, V_mean, prop_method, n_mc,
   out <- do.call(rbind, post)
   attr(out, "ages") <- stats::setNames(ages, labels)
   out
+}
+
+# Apply `f` to every posterior draw index in `idx`, in parallel where
+# possible. Each draw runs under its own seed, taken from the
+# current random stream, so the result is the same for any `cores`.
+over_draws <- function(idx, cores, f) {
+  seeds <- sample.int(.Machine$integer.max, length(idx))
+  g <- function(i) withr::with_seed(seeds[i], f(idx[i]))
+  cores <- max(1, min(length(idx), cores), na.rm = TRUE)
+  run_parallel(length(idx), g, cores)
 }

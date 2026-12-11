@@ -47,3 +47,20 @@ names after the coordinates, centred and rescaled (see
 \code{fit$trait_scaling}).
 }
 
+\examples{
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+dat <- simulate_comp(ped, comp_params())
+fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+                       pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+summary(fit)
+}
+\seealso{
+Other results:
+\code{\link{compQG}()},
+\code{\link{comp_posterior}()},
+\code{\link{plot.compQG_summary}()},
+\code{\link{plot.comp_animal}()},
+\code{\link{tidy.comp_animal}()}
+}
+\concept{results}

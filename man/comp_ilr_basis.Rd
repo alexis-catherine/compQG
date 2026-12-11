@@ -31,3 +31,11 @@ Psi <- comp_ilr_basis(4)
 round(crossprod(Psi), 10)   # identity: columns are orthonormal
 colSums(Psi)                # zero: columns are contrasts
 }
+\seealso{
+Other composition tools:
+\code{\link{comp_ilr}()},
+\code{\link{comp_replace_zeros}()},
+\code{\link{comp_sbp_basis}()},
+\code{\link{comp_to_proportion}()}
+}
+\concept{composition tools}

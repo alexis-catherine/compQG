@@ -4,7 +4,7 @@
 \alias{comp_prior_sensitivity}
 \title{Prior sensitivity: refit with the other prior and compare}
 \usage{
-comp_prior_sensitivity(fit, shift_max = 0.25, seed = 1, ...)
+comp_prior_sensitivity(fit, shift_max = 0.25, seed = NULL, ...)
 }
 \arguments{
 \item{fit}{A \code{comp_animal} fit.}
@@ -12,8 +12,8 @@ comp_prior_sensitivity(fit, shift_max = 0.25, seed = 1, ...)
 \item{shift_max}{Flag summaries whose posterior median moves by more than
 this fraction of the width of the original credible interval.}
 
-\item{seed}{Seed for the refit's chain and for the Monte Carlo summaries
-of both fits, so the comparison is reproducible.}
+\item{seed}{Random seed. With \code{NULL}, one is drawn and stored in the
+result as \code{seed}. The session's random numbers are not changed.}
 
 \item{...}{Passed to \code{\link[=compQG]{compQG()}} for both fits, for example \code{n_mc},
 \code{coords} or \code{logratios}.}
@@ -24,16 +24,10 @@ comparison table (\code{table}), the \code{refit}, and the two \code{\link[=comp
 summaries. Printing it shows the flagged summaries first.
 }
 \description{
-Refits the model with the other prior (\code{"iw"} if the fit used \code{"px"},
-and the other way round), summarises both with \code{\link[=compQG]{compQG()}}, and lists
-every summary side by side. Summaries that move by more than a quarter
-of the width of their credible interval are flagged: those are driven
-noticeably by the prior, so report them with care or run longer chains
-and gather more data.
-}
-\details{
-The refit uses exactly the same data and settings, stored in the fit.
-It takes as long as the original fit.
+Refits the model with another prior (\code{"iw"} if the fit used \code{"px"},
+otherwise \code{"px"}) and compares every \code{\link[=compQG]{compQG()}} summary. Summaries whose
+median moves by more than \code{shift_max} of their interval width are
+flagged. \code{\link[=comp_prior_check]{comp_prior_check()}} compares prior and posterior instead.
 }
 \examples{
 \donttest{
@@ -45,3 +39,13 @@ fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
 comp_prior_sensitivity(fit, n_mc = 200)
 }
 }
+\seealso{
+\code{vignette("priors-convergence")}.
+
+Other convergence and prior checks:
+\code{\link{comp_diagnostics}()},
+\code{\link{comp_gelman}()},
+\code{\link{comp_prior_check}()},
+\code{\link{plot.comp_prior_check}()}
+}
+\concept{convergence and prior checks}

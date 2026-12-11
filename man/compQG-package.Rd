@@ -19,7 +19,7 @@ part left out by mistake does not go unnoticed.
 
 A typical workflow:
 \enumerate{
-\item Check and prepare the composition: \code{\link[=replace_zeros]{replace_zeros()}} if there are zeros.
+\item Check and prepare the composition: \code{\link[=comp_replace_zeros]{comp_replace_zeros()}} if there are zeros.
 \item Fit the model: \code{\link[=fit_comp_animal]{fit_comp_animal()}}.
 \item Summarise it: \code{\link[=compQG]{compQG()}} for heritabilities and genetic correlations,
 \code{summary()} for the MCMCglmm model on the ilr scale, or
@@ -30,21 +30,41 @@ A typical workflow:
 tests and power checks. \code{\link[=comp_ilr]{comp_ilr()}}, \code{\link[=comp_ilr_inv]{comp_ilr_inv()}} and \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} give
 direct access to the transforms.
 }
+\section{Articles}{
+
+Each is installed as a vignette and is also on the package website.
+\itemize{
+\item \code{vignette("compQG")}: get started, a complete analysis in five steps.
+\item \code{vignette("compositional-primer")}: closure, log-ratios, ilr
+coordinates, bases and zeros.
+\item \code{vignette("reading-output")}: every row of \code{\link[=compQG]{compQG()}}, the log-ratio
+and proportion scales, plots and tidy output.
+\item \code{vignette("custom-bases")}: balances from a sequential binary
+partition, and their heritabilities.
+\item \code{vignette("priors-convergence")}: priors, diagnostics, how long to run
+and what to report.
+\item \code{vignette("model-extensions")}: covariates, random effects, sexes and
+maternal effects.
+\item \code{vignette("repeated-measures")}: repeatability, and random regression
+on age.
+\item \code{vignette("outside-traits")}: joint models with continuous, count and
+binary traits.
+\item \code{vignette("case-study")}: milk composition from raw data to results.
+\item \code{vignette("troubleshooting")}: errors, warnings and what to do.
+}
+}
+
 \seealso{
 Useful links:
 \itemize{
   \item \url{https://github.com/alexis-catherine/compQG}
+  \item \url{https://alexis-catherine.github.io/compQG/}
   \item Report bugs at \url{https://github.com/alexis-catherine/compQG/issues}
 }
 
 }
 \author{
 \strong{Maintainer}: Alexis Garretson \email{you@example.org}
-
-Authors:
-\itemize{
-  \item Alexis Garretson \email{you@example.org}
-}
 
 }
 \keyword{internal}

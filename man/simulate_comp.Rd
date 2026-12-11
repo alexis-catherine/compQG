@@ -10,17 +10,23 @@ simulate_comp(
   counts = NULL,
   delta = 0.001,
   phenotyped = NULL,
-  VM = NULL
+  VM = NULL,
+  n_records = 1,
+  VPE = NULL,
+  ages = NULL,
+  VA_slope = NULL,
+  groups = NULL,
+  rG_groups = 1
 )
 }
 \arguments{
 \item{pedigree}{Pedigree with columns id, dam, sire (in that order),
 parents before offspring, e.g. from \code{\link[=simulate_pedigree]{simulate_pedigree()}}.}
 
-\item{params}{Output of \code{\link[=comp_params]{comp_params()}}.}
+\item{params}{Output of \code{\link[=comp_params]{comp_params()}}. With \code{groups}, ignored.}
 
 \item{counts}{If \code{NULL}, proportions are observed without error.
-Otherwise, the mean sequencing or counting depth; each individual's
+Otherwise, the mean sequencing or counting depth; each record's
 depth varies lognormally around it.}
 
 \item{delta}{Zero replacement value, used only with \code{counts}.}
@@ -32,16 +38,68 @@ everyone in the pedigree.}
 the same size as \code{params$VA}. Each record then also carries its dam's
 maternal genetic value, as fitted by
 \code{fit_comp_animal(maternal = TRUE)}.}
+
+\item{n_records}{Number of records per individual.}
+
+\item{VPE}{With \code{n_records > 1}, an optional permanent-environment
+covariance matrix on the ilr scale, shared by all records of an
+individual. \code{params$VR} is then the variance between records of the
+same individual.}
+
+\item{ages}{Optional ages of the records, one per record (length
+\code{n_records}); returned in an \code{age} column. With \code{VA_slope}, the
+genetic values change linearly with age.}
+
+\item{VA_slope}{With \code{ages}, the covariance matrix (ilr scale) of the
+genetic slopes on age. Genetic values follow \verb{a0 + phi1(t) a1}, where
+\code{phi1} is the normalised first-degree Legendre polynomial of age over
+the range of \code{ages} (as \code{fit_comp_animal(age = )} uses), \code{a0} has
+covariance \code{params$VA} and \code{a1} covariance \code{VA_slope}, independent of
+\code{a0}. \code{params$VA} is then the genetic variance at the middle of the
+age range.}
+
+\item{groups}{Optional named list of \code{\link[=comp_params]{comp_params()}} objects, one per
+group (such as \code{list(F = pF, M = pM)}), with the same parts and
+basis. Each individual is assigned a group at random, returned in a
+\code{group} column, and gets that group's mean, genetic and residual
+matrices.}
+
+\item{rG_groups}{With \code{groups}, the genetic correlation between groups:
+the genetic values of groups \code{i} and \code{j} have covariance
+\verb{rG_groups * S_i S_j'}, where \code{S} is the symmetric square root of
+each group's \code{VA}. With equal matrices, every log-ratio then has
+cross-group genetic correlation \code{rG_groups}.}
 }
 \value{
-A data frame with an \code{animal} column and one column of
-proportions per part. The true breeding values (ilr scale) and
-\code{params} are attached as attributes \code{"breeding_values"} and \code{"params"}.
+A data frame with an \code{animal} column (plus \code{record}, \code{age} or
+\code{group} columns where used) and one column of proportions per part.
+The true breeding values (ilr scale) and \code{params} are attached as
+attributes \code{"breeding_values"} and \code{"params"}.
 }
 \description{
 Draws breeding values and residuals on the ilr scale from \code{params},
 maps them to proportions, and optionally adds multinomial count sampling
-(with zeros replaced by \code{\link[=replace_zeros]{replace_zeros()}}).
+(with zeros replaced by \code{\link[=comp_replace_zeros]{comp_replace_zeros()}}).
+}
+\details{
+Besides the basic design (one record per individual), this can simulate
+the designs that \code{\link[=fit_comp_animal]{fit_comp_animal()}} fits, with known answers for
+recovery and power studies:
+\itemize{
+\item repeated records (\code{n_records}), with a permanent-environment effect
+(\code{VPE}), for \code{fit_comp_animal(repeated = TRUE)};
+\item random regression on age (\code{ages}, \code{VA_slope}), for
+\code{fit_comp_animal(age = "age", age_order = 1, repeated = TRUE)};
+\item groups such as the sexes (\code{groups}, \code{rG_groups}), for
+\code{fit_comp_animal(by = "group")};
+\item maternal genetic effects (\code{VM}), for \code{fit_comp_animal(maternal = TRUE)}.
+}
+
+The true values of the summaries that \code{\link[=compQG]{compQG()}} reports for these
+designs, named as it names them, are attached as \code{attr(x, "truth")}
+where they are simple to state: per-age \code{VA_logratio} and
+\code{h2_logratio} for random regression, and the cross-group genetic
+correlation of each log-ratio for groups.
 }
 \examples{
 set.seed(1)
@@ -49,4 +107,20 @@ ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
 dat <- simulate_comp(ped, comp_params())
 head(dat)
 summary(rowSums(dat[-1]))
+
+# Three records per individual at ages 1, 2 and 3, with genetic slopes
+tp <- comp_params()
+long <- simulate_comp(ped, tp, n_records = 3, VPE = 0.2 * tp$VR,
+                      ages = 1:3, VA_slope = 0.5 * tp$VA)
+head(long)
+head(attr(long, "truth"))
 }
+\seealso{
+\code{vignette("repeated-measures")} and \code{vignette("model-extensions")} for simulated designs.
+
+Other simulation:
+\code{\link{comp_params}()},
+\code{\link{simulate_pedigree}()},
+\code{\link{simulate_trait}()}
+}
+\concept{simulation}

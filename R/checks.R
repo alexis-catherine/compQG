@@ -32,11 +32,9 @@ check_composition <- function(Y, allow_zeros = FALSE, arg = "Y") {
       where <- paste0("column ", which(zero_cols > 0), " (",
                       zero_cols[zero_cols > 0], ")", collapse = ", ")
     }
-    stop("`", arg, "` contains ", sum(zero_cols), " zero(s), which have no ",
-         "log-ratio. Zeros by part: ", where, ".\n",
-         "Replace them first, for example with\n  ", arg, " <- replace_zeros(",
-         arg, ", delta = 1e-3)\nand check that results are stable across a few ",
-         "values of `delta`.", call. = FALSE)
+    stop("`", arg, "` contains ", sum(zero_cols), " zero(s): ", where,
+         ". Replace them, for example with\n  ", arg,
+         " <- comp_replace_zeros(", arg, ", delta = 1e-3)", call. = FALSE)
   }
   if (any(rowSums(Y) == 0)) {
     stop("Some rows of `", arg, "` are all zero.", call. = FALSE)
@@ -46,12 +44,10 @@ check_composition <- function(Y, allow_zeros = FALSE, arg = "Y") {
   colnames(Y)[blank] <- paste0("p", which(blank))
   sums <- rowSums(Y)
   if (all(abs(sums - 100) < 1e-4)) {
-    message("Every row of `", arg, "` sums to 100, so the parts were ",
-            "treated as percentages.")
+    message("Rows of `", arg, "` sum to 100; read as percentages.")
   } else if (any(abs(sums - 1) > 1e-6)) {
-    warning("Rows of `", arg, "` do not sum to 1 (row sums range from ",
-            signif(min(sums), 4), " to ", signif(max(sums), 4),
-            "), so they were rescaled. Check that no part is missing.",
+    warning("Rows of `", arg, "` rescaled to sum to 1 (row sums range from ",
+            signif(min(sums), 4), " to ", signif(max(sums), 4), ").",
             call. = FALSE)
   }
   Y / sums
@@ -68,12 +64,8 @@ check_basis <- function(basis, D) {
   invisible(TRUE)
 }
 
-# Pedigree (internal). Returns a data frame with columns animal, dam, sire
-# that MCMCglmm accepts: parent codes 0 or "" become NA, parents missing
-# from the id column are added as founders, and parents come before their
-# offspring. Columns named dam and sire (any case) are used by name, so
-# pedigrees ordered id, sire, dam (as from visPedigree or pedigreemm) work;
-# otherwise the first three columns are taken as id, dam, sire.
+# Pedigree as MCMCglmm wants it: columns animal, dam, sire; unknown parents
+# NA; missing founders added; parents before offspring.
 check_pedigree <- function(pedigree) {
   if (!is.data.frame(pedigree) && !is.matrix(pedigree)) {
     stop("`pedigree` must be a data frame.", call. = FALSE)
@@ -101,6 +93,19 @@ check_pedigree <- function(pedigree) {
   for (p in c("dam", "sire")) {
     pedigree[[p]][pedigree[[p]] %in% c("0", "", "NA")] <- NA
   }
+  both <- intersect(stats::na.omit(pedigree$dam), stats::na.omit(pedigree$sire))
+  if (length(both)) {
+    stop("`pedigree` lists individuals as both a dam and a sire: ",
+         paste(utils::head(both, 5), collapse = ", "),
+         if (length(both) > 5) ", ...", call. = FALSE)
+  }
+  self <- which((!is.na(pedigree$dam) & pedigree$dam == pedigree$animal) |
+                  (!is.na(pedigree$sire) & pedigree$sire == pedigree$animal))
+  if (length(self)) {
+    stop("`pedigree` lists some individuals as their own parent: ",
+         paste(utils::head(pedigree$animal[self], 5), collapse = ", "), ".",
+         call. = FALSE)
+  }
   # Parents that are not listed as individuals become founders.
   parents <- unique(stats::na.omit(c(pedigree$dam, pedigree$sire)))
   new_founders <- setdiff(parents, pedigree$animal)
@@ -121,7 +126,7 @@ check_pedigree <- function(pedigree) {
 }
 
 # Generation depth of each individual: 0 for founders, otherwise one more
-# than the deeper parent (internal). Stops on a loop.
+# than the deeper parent. Stops on a loop.
 pedigree_depth <- function(pedigree) {
   n <- nrow(pedigree)
   dam <- match(pedigree$dam, pedigree$animal)
@@ -139,10 +144,58 @@ pedigree_depth <- function(pedigree) {
 }
 
 # Ids as character, without scientific notation, so that numeric and
-# character ids match (internal).
+# character ids match.
 as_id <- function(x) {
   out <- if (is.numeric(x)) format(x, scientific = FALSE, trim = TRUE) else
     as.character(x)
   out[is.na(x)] <- NA
   out
+}
+
+check_fit <- function(fit) {
+  if (!inherits(fit, "comp_animal")) {
+    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
+  }
+}
+
+# A relationship matrix or a phylogeny for `relmat`: its ids and the
+# inverse relationship matrix MCMCglmm needs as `ginverse`.
+check_relmat <- function(relmat) {
+  if (inherits(relmat, "phylo")) {
+    if (is.null(relmat$edge.length)) {
+      stop("The phylogeny in `relmat` needs branch lengths.", call. = FALSE)
+    }
+    if (anyDuplicated(relmat$tip.label)) {
+      stop("The phylogeny in `relmat` has duplicated tip labels.",
+           call. = FALSE)
+    }
+    Ainv <- MCMCglmm::inverseA(relmat, nodes = "ALL", scale = TRUE)$Ainv
+    return(list(ids = as_id(relmat$tip.label), Ainv = Ainv,
+                type = "phylogeny"))
+  }
+  if (inherits(relmat, "Matrix")) relmat <- as.matrix(relmat)
+  if (!is.matrix(relmat) || !is.numeric(relmat) ||
+      nrow(relmat) != ncol(relmat)) {
+    stop("`relmat` must be a square numeric matrix or a phylogeny.",
+         call. = FALSE)
+  }
+  ids <- rownames(relmat)
+  if (is.null(ids) || !identical(ids, colnames(relmat))) {
+    stop("`relmat` needs the ids as identical row and column names.",
+         call. = FALSE)
+  }
+  if (anyDuplicated(ids)) stop("`relmat` has duplicated ids.", call. = FALSE)
+  if (max(abs(relmat - t(relmat))) > 1e-8 * max(abs(relmat))) {
+    stop("`relmat` is not symmetric.", call. = FALSE)
+  }
+  R <- tryCatch(chol(relmat), error = function(e) NULL)
+  if (is.null(R)) {
+    stop("`relmat` is not positive definite. For a genomic relationship ",
+         "matrix, add a small value to the diagonal, for example ",
+         "`relmat + diag(0.01, nrow(relmat))`.", call. = FALSE)
+  }
+  Ainv <- chol2inv(R)
+  dimnames(Ainv) <- list(ids, ids)
+  Ainv <- methods::as(Matrix::Matrix(Ainv, sparse = TRUE), "generalMatrix")
+  list(ids = as_id(ids), Ainv = Ainv, type = "matrix")
 }

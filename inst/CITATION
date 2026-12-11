@@ -1,0 +1,12 @@
+bibentry(
+  bibtype = "Manual",
+  title = "{compQG}: Quantitative Genetics of Compositional Traits",
+  author = person("Alexis", "Garretson"),
+  year = sub("-.*", "", if (is.null(meta$Date)) format(Sys.Date(), "%Y") else meta$Date),
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/alexis-catherine/compQG",
+  textVersion = paste0(
+    "Garretson A. compQG: Quantitative Genetics of Compositional Traits. ",
+    "R package version ", meta$Version, ". ",
+    "https://github.com/alexis-catherine/compQG")
+)

@@ -24,8 +24,6 @@ print.comp_animal <- function(x, ...) {
   cat("  Variance components: ", paste(x$components, collapse = ", "),
       "\n", sep = "")
   cat("  Posterior draws kept: ", S, "\n", sep = "")
-  cat("Use compQG() for heritabilities and genetic correlations, and\n",
-      "summary() for the MCMCglmm model on the ilr scale.\n", sep = "")
   invisible(x)
 }
 
@@ -47,20 +45,68 @@ print.comp_animal <- function(x, ...) {
 #' @param prob Probability mass of the credible interval.
 #' @param ... Passed to [comp_posterior()], for example `seed`,
 #'   `fixed_variance`, `prop_method`, `n_mc`, `coords` or `logratios`.
-#' @return A data frame of class `compQG_summary` with columns
-#'   `parameter`, `estimate`, `lower`, `upper` and `ess`. The Monte Carlo
-#'   seed is in `attr(x, "seed")`.
+#' @return A data frame of class `compQG_summary`, one row per summary,
+#'   with columns:
+#'   * `parameter`: the summary's name (see below);
+#'   * `estimate`: posterior median;
+#'   * `lower`, `upper`: highest posterior density interval with mass
+#'     `prob`;
+#'   * `ess`: effective sample size of the summary's posterior draws.
+#'     `compQG()` warns when any is below 400.
+#'
+#'   Attributes: `prob`, `seed` (the Monte Carlo seed, so `seed = ` gives
+#'   the same numbers again), `prop_method`, `fixed_variance`, and for
+#'   random regression fits `ages` and `age_counts`.
+#'
+#'   Parameter names. Always: `h2_min` and `h2_max` (least and most
+#'   heritable log-contrast), `gmax_share` and `gmax[part]` (leading
+#'   genetic axis and its clr loadings), `h2_logratio[a/b]`
+#'   (heritability of log(a / b)), `VA_logratio[a/b]` (its additive
+#'   genetic variance, which is mean-standardised because log-ratios are
+#'   on the log scale, so it is an evolvability), `h2_prop[part]`,
+#'   `CVA_prop[part]` (coefficient of additive genetic variation of the
+#'   proportion, in percent) and `rG_prop[a/b]` (genetic correlation on
+#'   the proportion scale).
+#'   Depending on the model: `R2_fixed_logratio[a/b]` (covariates),
+#'   `prop_<effect>_logratio[a/b]` (random effects, `repeated`,
+#'   `maternal`), `h2_total_logratio[a/b]` (`maternal`),
+#'   `rep_logratio[a/b]`, `rep_prop[part]` and `rep_coord[...]`
+#'   (repeatability, with `repeated`), group prefixes `F:` and
+#'   `rG_F_M[a/b]` (`by`), age prefixes `age=t:` and
+#'   `rG_age=s_age=t[a/b]` (`age`), `h2_trait[x]`, `R2_genetic[x]`,
+#'   `rG_prop_trait[x ~ part]`, `rG_logratio_trait[x ~ a/b]` and
+#'   `rG_traits[x ~ y]` (`traits`), `h2_obs_trait[x]` and
+#'   `mean_obs_trait[x]` (`observed = TRUE`), `rG_logratio[... ~ ...]`
+#'   (`logratios`), and `h2_coord[...]`, `rG_coord[... ~ ...]`
+#'   (`coords = TRUE`). `vignette("reading-output")` explains each.
+#' @examples
+#' # A deliberately tiny chain, so the example runs in seconds; see
+#' # vignette("priors-convergence") for chain lengths to use in practice.
+#' set.seed(1)
+#' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+#' dat <- simulate_comp(ped, comp_params(c(a = 0.5, b = 0.3, c = 0.15,
+#'                                         d = 0.05)))
+#' fit <- fit_comp_animal(dat, parts = c("a", "b", "c", "d"),
+#'                        pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+#' s <- compQG(fit, seed = 1, prop_method = "delta")
+#' s
+#' s[grepl("^h2_prop", s$parameter), ]      # it is a data frame
+#'
+#' # Genetic correlations between log-ratios you name, free of the unit sum
+#' compQG(fit, seed = 1, prop_method = "delta",
+#'        logratios = c("a/d", "b/d", "c/d"))
+#' @seealso `vignette("reading-output")`, which explains every row.
+#' @family results
 #' @export
 compQG <- function(fit, prob = 0.95, ...) {
-  if (!inherits(fit, "comp_animal")) {
-    stop("`fit` must come from fit_comp_animal().", call. = FALSE)
-  }
+  check_fit(fit)
   post <- comp_posterior(fit, ...)
   hpd <- coda::HPDinterval(post, prob = prob)
   out <- data.frame(parameter = colnames(post),
                     estimate = apply(post, 2, median),
                     lower = hpd[, "lower"], upper = hpd[, "upper"],
-                    ess = as.numeric(coda::effectiveSize(post)),
+                    ess = as.numeric(coda::effectiveSize(
+                      split_chains(post, fit$chain_lengths))),
                     row.names = NULL, stringsAsFactors = FALSE)
   attr(out, "prob") <- prob
   attr(out, "seed") <- attr(post, "seed")
@@ -114,6 +160,14 @@ compQG <- function(fit, prob = 0.95, ...) {
 #' @param ... Passed to MCMCglmm's summary method.
 #' @return MCMCglmm's summary object, with the coordinate key in
 #'   `attr(x, "coord_key")`.
+#' @examples
+#' set.seed(1)
+#' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
+#' dat <- simulate_comp(ped, comp_params())
+#' fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+#'                        pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
+#' summary(fit)
+#' @family results
 #' @export
 summary.comp_animal <- function(object, ...) {
   out <- summary(object$model, ...)
@@ -134,16 +188,13 @@ print.summary.comp_animal <- function(x, ...) {
       paste0(names(key), " = ", key, collapse = "; "), "\n", sep = "")
   sc <- attr(x, "covariate_scaling")
   if (length(sc)) {
-    cat("Covariate(s) ", paste0("`", names(sc), "`", collapse = ", "),
-        " were centred and scaled, so their slopes are per standard ",
-        "deviation.\n", sep = "")
+    cat("Scaled covariates (slopes per SD): ",
+        paste0("`", names(sc), "`", collapse = ", "), "\n", sep = "")
   }
   if (length(attr(x, "traits"))) {
-    cat("Outside trait(s): ", paste0("`", attr(x, "traits"), "`", collapse = ", "),
-        ". Gaussian ones were centred and rescaled before fitting (see ",
-        "fit$trait_scaling).\n", sep = "")
+    cat("Outside traits (Gaussian ones rescaled, see fit$trait_scaling): ",
+        paste0("`", attr(x, "traits"), "`", collapse = ", "), "\n", sep = "")
   }
-  cat("Use compQG(fit) for heritabilities and genetic correlations.\n")
   invisible(x)
 }
 
@@ -158,98 +209,63 @@ print.compQG_summary <- function(x, digits = 3, ...) {
   }
   r2 <- x$estimate[grepl("(^|:)R2_fixed_logratio\\[", x$parameter)]
   if (length(r2)) {
-    rng <- paste0(format(100 * min(r2), digits = 2), "% to ",
-                  format(100 * max(r2), digits = 2), "%")
-    msg <- if (identical(attr(x, "fixed_variance"), "include")) {
-      paste0("Covariates explain ", rng, " of log-ratio variance (posterior ",
-             "medians). Leaving them out of the phenotypic variance ",
-             "(fixed_variance = \"exclude\") would divide each log-ratio ",
-             "heritability by (1 - that share).")
-    } else {
-      paste0("Covariates explain ", rng, " of log-ratio variance (posterior ",
-             "medians). Counting them in the phenotypic variance ",
-             "(fixed_variance = \"include\") would multiply each log-ratio ",
-             "heritability by (1 - that share).")
-    }
-    cat(strwrap(msg, width = getOption("width", 80)), sep = "\n")
+    cat("Covariates explain ", format(100 * min(r2), digits = 2), "% to ",
+        format(100 * max(r2), digits = 2), "% of log-ratio variance.\n",
+        sep = "")
   }
-  # Group rows by kind (ignoring any "group:" prefix from `by`) and print
-  # each group under a short explanation.
+  # Print rows by section, ignoring any "group:" prefix.
   bare <- sub("^[^:\\[]+:", "", x$parameter)
   section <- summary_section(bare)
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)[
     c("parameter", "estimate", "lower", "upper", "ess")]
   for (sec in unique(section[order(match(section, names(summary_sections)))])) {
-    cat("\n", paste(strwrap(summary_sections[[sec]],
-                             width = getOption("width", 80)),
-                     collapse = "\n"), "\n", sep = "")
+    cat("\n", summary_sections[[sec]], "\n", sep = "")
     print.data.frame(df[section == sec, , drop = FALSE], digits = digits,
                      row.names = FALSE, ...)
   }
 
+  notes <- character()
   fam <- attr(x, "trait_family")
   if (any(fam != "gaussian")) {
     ng <- fam[fam != "gaussian"]
-    msg <- paste0("Trait(s) ", paste0(names(ng), " (", ng, ")", collapse = ", "),
-                  " are summarised on the latent scale: log scale for ",
-                  "poisson, liability scale for threshold. ",
-                  if (any(section == "trait_obs")) paste0(
-                    "h2_obs_trait and mean_obs_trait give the observed ",
-                    "scale; genetic correlations are the same on both.")
-                  else "compQG(fit, observed = TRUE) adds the observed scale.")
-    cat("\n", paste(strwrap(msg, width = getOption("width", 80)),
-                    collapse = "\n"), "\n", sep = "")
+    notes <- c(notes, paste0(
+      "Latent scale: ", paste0(names(ng), " (", ng, ")", collapse = ", "),
+      if (!any(section == "trait_obs")) "; observed = TRUE adds the observed scale",
+      "."))
   }
   if (identical(attr(x, "prop_method"), "exact")) {
-    cat("\nh2_prop and rG_prop use Monte Carlo draws (seed ", attr(x, "seed"),
-        ").\nPass `seed = ", attr(x, "seed"),
-        "` to compQG() to get exactly these numbers again.\n", sep = "")
+    notes <- c(notes, paste0("Monte Carlo seed: ", attr(x, "seed")))
   }
-  if (any(x$ess < 400, na.rm = TRUE)) {
-    cat("\nSome effective sample sizes are below 400; consider a longer chain.\n")
+  if (any(x$ess < ess_threshold, na.rm = TRUE)) {
+    notes <- c(notes, paste0("Some effective sample sizes are below ",
+                             ess_threshold, "."))
   }
+  if (length(notes)) cat("\n", paste0(notes, "\n"), sep = "")
   invisible(x)
 }
 
-# Headings for the printed summary, in printing order (internal).
+# Headings for the printed summary, in printing order.
 summary_sections <- c(
-  range = paste0("Range of heritability over all log-contrasts. Every ",
-                 "log-ratio of parts or groups of parts has a heritability ",
-                 "between these two."),
-  gmax = paste0("Main axis of genetic variation (g_max): its share of the ",
-                "genetic variance, and its loadings on each part (clr ",
-                "scale). Parts with the same sign shift together ",
-                "genetically, relative to the rest."),
-  logratio = "Heritability of each log-ratio, log(a / b).",
-  va_logratio = "Additive genetic variance of each log-ratio, log(a / b).",
-  other = "Share of each log-ratio's variance due to other random effects.",
-  fixed = paste0("Share of each log-ratio's phenotypic variance explained ",
-                 "by the covariates (marginal R-squared)."),
-  h2_prop = "Heritability of each part's proportion, on the measured scale.",
-  rG_prop = paste0("Genetic correlation between proportions. Part of it is ",
-                   "forced by the unit sum (when one part rises, the others ",
-                   "must fall), so negative values arise even without ",
-                   "shared genetics."),
-  cross = "Genetic correlation of each log-ratio (and trait) between groups.",
-  trait_h2 = "Heritability of each outside trait.",
-  trait_obs = paste0("Outside traits on the observed scale (QGglmm): ",
-                     "heritability, and the expected count or prevalence."),
-  trait_r2 = paste0("Genetic R-squared: the share of each outside trait's ",
-                    "genetic variance explained by the composition's genetic ",
-                    "values. It summarises the whole composition at once and ",
-                    "does not depend on the basis."),
-  trait_prop = paste0("Genetic correlation between each outside trait and ",
-                      "each part's proportion. Like rG_prop, these are shaped ",
-                      "in part by the unit sum: across parts they cannot all ",
-                      "have the same sign."),
-  trait_lr = paste0("Genetic correlation between each outside trait and each ",
-                    "log-ratio, free of the unit-sum constraint."),
-  traits = "Genetic correlation between outside traits.",
-  user_logratio = paste0("Log-ratios you named: heritability and genetic ",
-                         "correlations, free of the unit-sum constraint."),
-  coord = paste0("ilr coordinates of your basis: heritability and genetic ",
-                 "correlations. These depend on the basis."),
-  misc = "Other summaries."
+  range = "Range of h2 over all log-contrasts",
+  gmax = "Leading genetic axis: share of genetic variance, clr loadings",
+  logratio = "Heritability of log-ratios",
+  total = "Total heritability of log-ratios, (V_A + V_M / 2) / V_P",
+  va_logratio = "Evolvability: V_A of log-ratios (mean-standardised) and CV_A (%) of proportions",
+  other = "Variance shares of other random effects",
+  fixed = "Variance share explained by covariates",
+  h2_prop = "Heritability of proportions",
+  repeatability = "Repeatability",
+  rG_prop = "Genetic correlations of proportions (shaped by the unit sum)",
+  cross = "Genetic correlations between groups or ages",
+  trait_h2 = "Heritability of outside traits",
+  trait_obs = "Outside traits on the observed scale",
+  trait_r2 = "Share of trait genetic variance explained by the composition",
+  trait_prop = "Genetic correlations of traits with proportions",
+  trait_lr = "Genetic correlations of traits with log-ratios",
+  traits = "Genetic correlations between outside traits",
+  user_logratio = "Named log-ratios",
+  coord = "ilr coordinates (basis-dependent)",
+  misc = "Other summaries"
 )
 
 summary_section <- function(name) {
@@ -257,10 +273,13 @@ summary_section <- function(name) {
   out[name %in% c("h2_min", "h2_max")] <- "range"
   out[name == "gmax_share" | startsWith(name, "gmax[")] <- "gmax"
   out[startsWith(name, "h2_logratio[")] <- "logratio"
-  out[startsWith(name, "VA_logratio[")] <- "va_logratio"
+  out[startsWith(name, "VA_logratio[") | startsWith(name, "CVA_prop[")] <-
+    "va_logratio"
+  out[startsWith(name, "h2_total_logratio[")] <- "total"
   out[startsWith(name, "prop_")] <- "other"
   out[startsWith(name, "R2_fixed_")] <- "fixed"
   out[startsWith(name, "h2_prop[")] <- "h2_prop"
+  out[grepl("^rep_(logratio|prop|coord)\\[", name)] <- "repeatability"
   out[startsWith(name, "rG_prop[")] <- "rG_prop"
   out[grepl("^rG_.+_.+\\[", name) &
         !grepl("^rG_(prop|coord|logratio|prop_trait|logratio_trait)\\[",
@@ -278,3 +297,6 @@ summary_section <- function(name) {
   out[grepl("^(h2|rG)_coord\\[", name)] <- "coord"
   out
 }
+
+# Effective sample size below which compQG() and comp_diagnostics() warn.
+ess_threshold <- 400

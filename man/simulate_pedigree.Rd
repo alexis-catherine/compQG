@@ -29,3 +29,10 @@ half-sib families: each generation, \code{n_sires} sires are each mated to
 ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
 head(ped)
 }
+\seealso{
+Other simulation:
+\code{\link{comp_params}()},
+\code{\link{simulate_comp}()},
+\code{\link{simulate_trait}()}
+}
+\concept{simulation}

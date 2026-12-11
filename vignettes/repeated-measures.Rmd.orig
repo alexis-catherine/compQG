@@ -1,0 +1,376 @@
+---
+title: "Repeated measures"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Repeated measures}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from repeated-measures.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Compositions are often measured more than once on the same individual:
+blood differentials at several ages, milk composition across a lactation,
+the gut microbiome over a season. Repeated records carry more information
+than single ones, but they are not independent, and treating them as if
+they were overstates the evidence and inflates the heritability.
+
+`compQG` offers two ways to model them:
+
+1. A repeatability model (`repeated = TRUE`). Each individual gets a
+   permanent-environment effect shared by all its records. Genetic and
+   permanent variances are the same at every age. This is the place to
+   start, and it gives the repeatability of every log-ratio, part and
+   balance.
+2. A random regression model (`age = "age"`). Each individual's
+   genetic and permanent values follow a curve in age, so variances,
+   heritabilities and repeatabilities can change with age, and the
+   genetic correlation between ages can be below one.
+
+```{r setup}
+library(compQG)
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 400, n_sires = 40)
+tp <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                  h2 = 0.3)
+parts <- c("neut", "lymph", "mono", "eos")
+```
+
+## 1. Data
+
+Repeated records need one row per record, with the individual's id in
+every row. Other columns, such as age or date, identify the record.
+`simulate_comp()` simulates such data. Here each individual has three
+records, and a permanent-environment covariance (`VPE`) half the size of
+the within-individual residual (`params$VR`):
+
+```{r sim-rep}
+dat <- simulate_comp(ped, tp, n_records = 3, VPE = 0.5 * tp$VR)
+head(dat)
+table(table(dat$animal))
+```
+
+Individuals with a single record can stay in the data: they still inform
+the genetic and residual variances.
+
+## 2. The repeatability model
+
+```
+random = ~ us(trait):animal + us(trait):permanent
+```
+
+`repeated = TRUE` adds the permanent-environment term. It captures
+everything that makes an individual consistently different from others
+that is not additive genetic: non-additive genetic effects, early
+environment, lasting condition.
+
+```{r fit-rep}
+fit_rep <- fit_comp_animal(dat, parts, ped, repeated = TRUE,
+                           nitt = 23000, burnin = 3000, thin = 20)
+fit_rep
+s_rep <- compQG(fit_rep, seed = 1)
+s_rep
+```
+
+### What the rows mean
+
+With repeated records the phenotypic variance of a log-ratio splits into
+additive genetic (V_A), permanent-environment (V_PE) and residual
+(V_R) variance, plus any other random effects:
+
+| Row | Formula | Meaning |
+| --- | --- | --- |
+| `h2_logratio[a/b]` | V_A / V_P | heritability of log(a / b) |
+| `prop_permanent_logratio[a/b]` | V_PE / V_P | share due to the permanent environment |
+| `rep_logratio[a/b]` | (V_A + V_PE) / V_P | repeatability of log(a / b) |
+| `rep_prop[part]` | as above, on the proportion scale | repeatability of the part's proportion |
+| `rep_coord[balance]` | as above, for one ilr coordinate | repeatability of a balance (with `coords = TRUE`) |
+
+Repeatability is the correlation between two records of the same
+individual: how consistent individuals are. It is an upper bound for
+heritability, so `rep_logratio` is always at least `h2_logratio`, and
+`rep_logratio = h2_logratio + prop_permanent_logratio` holds draw by
+draw. With `maternal = TRUE`, the maternal genetic variance is shared by
+all records of an individual and counts toward repeatability too. Other
+random effects in `random`, such as batch or year, change between
+records and are not counted.
+
+`rep_prop[part]` uses the same back-transformation as `h2_prop`
+(`vignette("reading-output")`), so it is on the scale the parts were
+measured on and is always at least `h2_prop[part]`.
+
+```{r rep-rows}
+s_rep[grepl("^rep_|^h2_prop", s_rep$parameter), ]
+```
+
+### Repeatability of balances
+
+To get the repeatability of each balance of a partition you chose, fit in
+that basis and ask for coordinates (see `vignette("custom-bases")`):
+
+```{r rep-coords}
+partition <- cbind(
+  myeloid_vs_lymphoid = c(neut = 1, lymph = -1, mono = 1, eos = 1),
+  neut_vs_mono_eos    = c(1, 0, -1, -1),
+  mono_vs_eos         = c(0, 0, 1, -1))
+rownames(partition) <- parts
+fit_rep_sbp <- fit_comp_animal(dat, parts, ped, repeated = TRUE,
+                               basis = comp_sbp_basis(partition),
+                               nitt = 23000, burnin = 3000, thin = 20)
+s_sbp <- compQG(fit_rep_sbp, seed = 1, coords = TRUE)
+s_sbp[grepl("_coord\\[", s_sbp$parameter) &
+        !grepl("^rG_", s_sbp$parameter), ]
+```
+
+### Plots
+
+The repeatability rows have their own section in forest plots, and
+`type = "partition"` shows how each log-ratio's variance splits into
+genetic, permanent-environment and residual parts:
+
+```{r rep-plot, fig.width = 7, fig.height = 5}
+plot(s_rep, sections = c("logratio", "repeatability"))
+```
+
+```{r rep-partition, fig.width = 7, fig.height = 4}
+plot(s_rep, type = "partition")
+```
+
+### Covariates that change between records
+
+Age, season or date usually change from record to record. Put them in
+`covariates`, as fixed effects on the mean; with `scale_covariates = TRUE`
+for calendar variables (see `vignette("model-extensions")`). The variances
+are then assumed the same at every age. When that is doubtful, go on to
+random regression.
+
+## 3. Random regression on age
+
+A repeatability model assumes the genetic variance is constant and the
+genetic correlation between any two ages is one: the same genes act
+throughout life. Random regression relaxes both. Each individual's
+genetic value for each ilr coordinate is a curve in age, a Legendre
+polynomial of degree `age_order`:
+
+$$a_i(t) = a_{i0} \phi_0(t) + a_{i1} \phi_1(t) + \dots$$
+
+The coefficients have their own genetic covariance matrix, of size
+k (age_order + 1) for k coordinates. With `repeated = TRUE`, the
+permanent-environment values follow the same kind of curve, and the mean
+curve gets the same polynomial as fixed effects (Kirkpatrick et al. 1990;
+Schaeffer 2004).
+
+```
+fixed  = cbind(z1, ..., zk) ~ trait - 1 + trait:L1
+random = ~ us(trait + trait:L1):animal + us(trait + trait:L1):permanent
+```
+
+Here we simulate four records per individual at ages 1, 3, 5 and 7, with
+genetic slopes, so the genetic variance is lowest in the middle of the
+age range and the genetic correlation between ages is below one. The true
+per-age values are attached to the data:
+
+```{r sim-rr}
+dat_rr <- simulate_comp(ped, tp, n_records = 4, VPE = 0.5 * tp$VR,
+                        ages = c(1, 3, 5, 7), VA_slope = 0.5 * tp$VA)
+head(dat_rr)
+truth <- attr(dat_rr, "truth")
+truth[grepl("neut/lymph", names(truth))]
+```
+
+```{r fit-rr}
+fit_rr <- fit_comp_animal(dat_rr, parts, ped, age = "age",
+                          repeated = TRUE, age_order = 1,
+                          nitt = 15000, burnin = 3000, thin = 12)
+fit_rr
+```
+
+### Summaries at chosen ages
+
+`compQG(fit, ages = )` reports every summary at each age, with rows
+prefixed `age=t:`. Two kinds of rows are new:
+
+* `age=t:VA_logratio[a/b]`: the additive genetic variance of log(a / b)
+  at age t. Variance shares hide whether genetic variance itself changes,
+  so this is reported in absolute terms.
+* `rG_age=s_age=t[a/b]`: the genetic correlation of log(a / b) between
+  ages s and t. Well below one means different genes act at different
+  ages.
+
+With `repeated = TRUE`, the repeatability rows are reported at every age
+too.
+
+```{r summ-rr}
+s_rr <- compQG(fit_rr, ages = c(1, 4, 7), seed = 1)
+s_rr[grepl("\\[neut/lymph\\]", s_rr$parameter), ]
+```
+
+Compare `age=1:VA_logratio[neut/lymph]` and `age=7:...` with the truth
+above: the genetic variance is higher at the ends of the range than in the
+middle. The true genetic correlation between ages 1 and 7 is 0.14, so
+`rG_age=1_age=7` near 0.15 means largely different genetic effects early
+and late in this simulation. Without `ages`, `compQG()` uses every distinct age when there are
+at most eight, and otherwise six evenly spaced ages.
+
+### Age plots
+
+`plot(type = "age")` draws V_A and h2 of each log-ratio against age, with
+a band for the credible interval and tick marks showing how many records
+fall at each age. `type = "partition"` gives one bar per age.
+
+```{r rr-plot, fig.width = 7, fig.height = 6}
+s_curve <- compQG(fit_rr, ages = seq(1, 7, by = 1), seed = 1,
+                  prop_method = "delta")
+plot(s_curve, type = "age")
+```
+
+```{r rr-partition, fig.width = 7, fig.height = 4}
+plot(s_curve, type = "partition")
+```
+
+### Residual variance that changes with age
+
+The model above has one residual matrix for all ages. If the residual
+variance really changes with age, forcing it to be equal pushes the
+difference into the genetic curves, inflating genetic variance where the
+residual is truly largest. `age_breaks` gives each age class its own
+residual matrix:
+
+```{r rr-breaks, eval = FALSE}
+fit_comp_animal(dat_rr, parts, ped, age = "age", repeated = TRUE,
+                age_breaks = c(2, 4, 6))   # classes <2, 2-4, 4-6, >=6
+```
+
+Every class needs records; `fit_comp_animal()` stops with a message if one
+is empty.
+
+### Choosing the degree
+
+`comp_age_models()` refits a random regression model for each
+combination of genetic and permanent-environment degree, with and
+without residual matrices by age class, and ranks the fits by DIC. All
+fits share the same fixed mean curve, so their DIC values can be
+compared. The DIC integrates out the random effects, as REML likelihoods
+do. The DIC that MCMCglmm prints conditions on them instead, and in
+simulations it chose the richest model even when the true curves were
+straight lines. Degree 0 means no change with age: degree 0 for the genetic
+term is the repeatability model with age-specific residuals.
+
+```{r rr-compare, eval = FALSE}
+fit_rr <- fit_comp_animal(dat_rr, parts, ped, age = "age", repeated = TRUE,
+                          age_breaks = 4, nitt = 15000, burnin = 3000,
+                          thin = 12)
+cmp <- comp_age_models(fit_rr, orders = 0:2, permanent_orders = 0:1,
+                       cores = 4)
+cmp
+compQG(cmp$best)
+```
+
+For one data set simulated with straight-line genetic curves (degree 1),
+a constant permanent-environment effect (degree 0) and one residual
+matrix, the ranking was:
+
+```
+Random regression models ranked by DIC (mean curve of degree 2)
+ genetic permanent     residual n_par     DIC   pD   dDIC
+       1         1          one    48 31544.4 41.9    0.0
+       1         0          one    33 31545.5 41.3    1.2
+       2         0          one    57 31547.4 46.7    3.1
+       1         0 by age class    39 31549.1 46.2    4.8
+       2         0 by age class    63 31552.4 51.9    8.0
+       1         1 by age class    54 31553.0 48.9    8.6
+       2         1          one    72 31554.8 51.1   10.5
+       2         1 by age class    78 31558.7 55.1   14.4
+       0         1          one    33 32346.0 39.2  801.6
+       0         1 by age class    39 32350.8 45.6  806.5
+       0         0          one    18 33719.8 21.0 2175.5
+       0         0 by age class    24 33728.3 28.1 2183.9
+```
+
+The true model is second, 1.2 above the best, so the two tie; degree 0
+for the genetic term is far worse, and degree 2 adds nothing.
+
+`cmp$fits` holds every fit, so the curves of two candidates can be
+compared with `plot(compQG(cmp$fits[[2]]), type = "age")`. Treat DIC
+differences under about 5 as ties and prefer the simpler model, and keep a
+higher degree only if it changes the curves where there are records, not
+just at the ends of the age range.
+
+`age_order` takes two values when the genetic and permanent-environment
+curves need different degrees, such as `age_order = c(2, 1)`.
+
+A common choice in wild populations, first-order curves for the genetic
+and permanent-environment effects and residual variances for juveniles,
+1-2, 3-4 and 5 or more years, is
+
+```{r rr-sparrow, eval = FALSE}
+fit_comp_animal(dat, parts, ped, age = "age", repeated = TRUE,
+                age_order = 1, age_breaks = c(1, 3, 5))
+```
+
+compQG scales the degree-0 polynomial to 1 rather than 1 / sqrt(2), which
+changes the intercept variance but not the variances or correlations at
+any age.
+
+### Binned ages
+
+With ages measured in days or with many distinct values, `age_bin` rounds
+them to the nearest multiple of a bin width before fitting:
+
+```{r rr-bin, eval = FALSE}
+fit_comp_animal(dat, parts, ped, age = "age_days", repeated = TRUE,
+                age_bin = 30)   # months, roughly
+```
+
+The polynomials, residual classes, summaries and plots then use the
+binned ages, and `comp_age_models()` keeps the same bins for every
+refit.
+
+### Practical points
+
+Order 1 has 2k coefficients per individual and order 2 has 3k, so with
+four parts the genetic matrix is 6 x 6 or 9 x 9, and the
+permanent-environment matrix the same. Higher orders need many records
+per individual across the age range. Polynomials are poorly constrained
+where records are sparse: `fit_comp_animal()` warns when few records fall
+near either end, and the age plots mark the record counts. Slope
+variances are often weakly informed, so compare prior and posterior with
+`comp_prior_check(fit_rr, ages = c(1, 4, 7))`, and expect slower mixing
+than in the repeatability model. Random regression cannot yet be combined
+with `by` or `traits`.
+
+## 4. Which model to use
+
+| Question | Model |
+| --- | --- |
+| How consistent are individuals? How heritable is the composition, using every record? | `repeated = TRUE` |
+| Does genetic variance or heritability change with age? | `age =`, `repeated = TRUE` |
+| Do the same genes act early and late? | `age =`, read `rG_age=s_age=t` |
+| Few records per individual, or few distinct ages | `repeated = TRUE`, age as a covariate |
+
+A practical route: fit the repeatability model first. Then fit a
+first-order random regression and look at `VA_logratio` across ages and
+`rG_age`. `comp_age_models()` checks whether a higher degree, a
+different permanent-environment degree or age-specific residuals fit
+better. If the genetic variance is flat and the cross-age correlations
+are close to one, the simpler model is adequate, and its estimates are
+more precise.
+
+## References
+
+* Kirkpatrick M, Lofsvold D, Bulmer M (1990). Analysis of the inheritance,
+  selection and evolution of growth trajectories. *Genetics*
+  124:979-993.
+  [doi:10.1093/genetics/124.4.979](https://doi.org/10.1093/genetics/124.4.979)
+* Nakagawa S, Schielzeth H (2010). Repeatability for Gaussian and
+  non-Gaussian data: a practical guide for biologists. *Biological
+  Reviews* 85:935-956.
+  [doi:10.1111/j.1469-185X.2010.00141.x](https://doi.org/10.1111/j.1469-185X.2010.00141.x)
+* Schaeffer LR (2004). Application of random regression models in animal
+  breeding. *Livestock Production Science* 86:35-45.
+  [doi:10.1016/S0301-6226(03)00151-9](https://doi.org/10.1016/S0301-6226(03)00151-9)

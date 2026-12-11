@@ -29,7 +29,7 @@ test_that("rows with other totals are re-closed, with a warning", {
   counts <- as.data.frame(Y * c(200, 1000))      # totals differ between rows
   expect_warning(Z <- comp_ilr(counts), "row sums range from 200 to 1000")
   expect_equal(comp_ilr_inv(Z), Y)
-  expect_warning(suppressMessages(replace_zeros(rbind(c(5, 5, 0)))), "rescaled")
+  expect_warning(suppressMessages(comp_replace_zeros(rbind(c(5, 5, 0)))), "rescaled")
   expect_no_warning(comp_ilr(Y))
 })
 
@@ -41,29 +41,29 @@ test_that("comp_ilr() preserves Aitchison distances (it is an isometry)", {
 })
 
 test_that("bad compositions give clear errors", {
-  expect_error(comp_ilr(rbind(c(0.5, 0.5, 0))), "replace_zeros")
+  expect_error(comp_ilr(rbind(c(0.5, 0.5, 0))), "comp_replace_zeros")
   Y0 <- rbind(c(a = 0.5, b = 0.5, c = 0), c(0, 0.4, 0.6), c(0.2, 0.3, 0.5))
   expect_error(comp_ilr(Y0), "2 zero\\(s\\).*a \\(1\\), c \\(1\\)")
-  expect_error(comp_ilr(Y0), "Y <- replace_zeros\\(Y, delta = 1e-3\\)")
+  expect_error(comp_ilr(Y0), "Y <- comp_replace_zeros\\(Y, delta = 1e-3\\)")
   expect_error(comp_ilr(rbind(c(0.5, NA, 0.5))), "missing")
   expect_error(comp_ilr(rbind(c(0.5, -0.1, 0.6))), "negative")
   expect_error(comp_ilr(matrix(1, 2, 1)), "two parts")
 })
 
-test_that("replace_zeros() removes zeros and keeps rows closed", {
+test_that("comp_replace_zeros() removes zeros and keeps rows closed", {
   Y <- rbind(c(0.6, 0.4, 0, 0), c(0.2, 0.3, 0.5, 0), c(0.25, 0.25, 0.25, 0.25))
-  expect_message(out <- replace_zeros(Y, delta = 0.01),
+  expect_message(out <- comp_replace_zeros(Y, delta = 0.01),
                  "Replacing 3 zeros in 2 rows \\(p3: 1, p4: 2\\)")
   expect_true(all(out > 0))
   expect_equal(rowSums(out), rep(1, 3))
   expect_equal(unname(out[3, ]), Y[3, ])              # untouched row
   expect_equal(unname(out[1, 1] / out[1, 2]), 0.6 / 0.4)  # ratios of non-zeros kept
-  expect_error(suppressMessages(replace_zeros(Y, delta = 0.5)), "too large")
+  expect_error(suppressMessages(comp_replace_zeros(Y, delta = 0.5)), "too large")
   # unnamed columns get placeholder names in the message
-  expect_message(replace_zeros(cbind(y = c(1, 0.5), c(0, 0.5))),
+  expect_message(comp_replace_zeros(cbind(y = c(1, 0.5), c(0, 0.5))),
                  "(p2: 1)", fixed = TRUE)
   # no message when there is nothing to replace
-  expect_silent(replace_zeros(Y[3, , drop = FALSE]))
+  expect_silent(comp_replace_zeros(Y[3, , drop = FALSE]))
 })
 
 # Runs only where the 'compositions' package is installed (it is in Suggests,
@@ -84,18 +84,18 @@ test_that("a basis from the compositions package gives the same coordinates", {
 test_that("the lemon squeezer matches Smithson and Verkuilen for two parts", {
   y <- c(0, 0.25, 0.9, 1)
   Y <- cbind(y, 1 - y)
-  out <- suppressMessages(replace_zeros(Y, method = "squeeze"))
+  out <- suppressMessages(comp_replace_zeros(Y, method = "squeeze"))
   N <- length(y)
   expect_equal(unname(out[, 1]), (y * (N - 1) + 1 / 2) / N)   # their formula
   expect_true(all(out > 0 & out < 1))
   expect_equal(unname(rowSums(out)), rep(1, N))
   # with more parts: rows stay closed and every zero is gone
   Y3 <- rbind(c(0.6, 0.4, 0), c(0.2, 0.3, 0.5), c(0, 0, 1))
-  out3 <- suppressMessages(replace_zeros(Y3, method = "squeeze"))
+  out3 <- suppressMessages(comp_replace_zeros(Y3, method = "squeeze"))
   expect_true(all(out3 > 0))
   expect_equal(unname(rowSums(out3)), rep(1, 3))
   expect_error(suppressMessages(
-    replace_zeros(Y3[1, , drop = FALSE], method = "squeeze")),
+    comp_replace_zeros(Y3[1, , drop = FALSE], method = "squeeze")),
                "at least two rows")
 })
 

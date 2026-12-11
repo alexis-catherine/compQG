@@ -1,9 +1,6 @@
-# Transforms between proportions and ilr coordinates.
-#
-# Convention used throughout the package: a composition is a numeric matrix
-# with one row per individual and one column per part (D parts). Row totals
-# may differ between individuals; every row is closed to sum to 1 on input. A basis `Psi` is a D x (D-1) matrix with orthonormal columns that each
-# sum to zero (a "contrast matrix").
+# Transforms between proportions and ilr coordinates. A composition is an
+# n x D matrix, closed to sum to 1; a basis is a D x (D-1) matrix with
+# orthonormal columns that sum to zero.
 
 #' Orthonormal ilr basis
 #'
@@ -19,6 +16,7 @@
 #'   basis is `pivot %*% rotation`.
 #' @param parts Optional part names, used as row names.
 #' @return A `D x (D-1)` matrix.
+#' @family composition tools
 #' @export
 #' @examples
 #' Psi <- comp_ilr_basis(4)
@@ -72,6 +70,8 @@ comp_ilr_basis <- function(D, rotation = NULL, parts = NULL) {
 #'   (rows named after the parts) and `D - 1` columns.
 #' @return A `D x (D-1)` basis, like [comp_ilr_basis()], with the contrast
 #'   each coordinate represents in `attr(basis, "contrasts")`.
+#' @seealso `vignette("custom-bases")`.
+#' @family composition tools
 #' @export
 #' @examples
 #' partition <- cbind(
@@ -107,9 +107,7 @@ comp_sbp_basis <- function(partition) {
   ok <- isTRUE(all.equal(crossprod(basis), diag(D - 1),
                          check.attributes = FALSE))
   if (!ok) {
-    stop("The splits in `partition` are not nested, so the balances are ",
-         "not orthogonal. Each split must divide one group from an earlier ",
-         "split.", call. = FALSE)
+    stop("The splits in `partition` are not nested.", call. = FALSE)
   }
   attr(basis, "contrasts") <- contrast_labels(basis)
   basis
@@ -124,10 +122,12 @@ comp_sbp_basis <- function(partition) {
 #' @param Y Matrix or data frame of parts (proportions, percentages or
 #'   counts), one row per individual and one column per part. Each row is
 #'   rescaled to sum to 1; a warning reports the range of the row sums when
-#'   that changes anything. Zeros are not allowed (see [replace_zeros()]).
+#'   that changes anything. Zeros are not allowed (see [comp_replace_zeros()]).
 #' @param basis A basis from [comp_ilr_basis()]. Defaults to the pivot basis.
 #' @return `comp_ilr()`: an `n x (D-1)` matrix with attribute `"basis"`.
 #'   `comp_ilr_inv()`: an `n x D` matrix of proportions.
+#' @seealso `vignette("compositional-primer")`.
+#' @family composition tools
 #' @export
 #' @examples
 #' Y <- rbind(c(0.5, 0.3, 0.2), c(0.1, 0.1, 0.8))
@@ -186,26 +186,26 @@ comp_ilr_inv <- function(Z, basis = attr(Z, "basis")) {
 #'   `method = "multiplicative"`.
 #' @param method `"multiplicative"` or `"squeeze"`.
 #' @return A matrix of proportions with no zeros.
+#' @seealso `vignette("compositional-primer")`, section 7, and `vignette("troubleshooting")`.
+#' @family composition tools
 #' @export
 #' @examples
 #' Y <- rbind(c(0.6, 0.4, 0), c(0.2, 0.3, 0.5))
-#' replace_zeros(Y, delta = 1e-3)
-#' replace_zeros(Y, method = "squeeze")
-replace_zeros <- function(Y, delta = 1e-3,
+#' comp_replace_zeros(Y, delta = 1e-3)
+#' comp_replace_zeros(Y, method = "squeeze")
+comp_replace_zeros <- function(Y, delta = 1e-3,
                           method = c("multiplicative", "squeeze")) {
   method <- match.arg(method)
   Y <- check_composition(Y, allow_zeros = TRUE)
   is_zero <- Y == 0
-  
   counts <- colSums(is_zero)
-  
   if (any(is_zero)) {
     message("Replacing ", sum(is_zero), " zeros in ",
             sum(rowSums(is_zero) > 0), " rows (",
             paste(names(counts)[counts > 0], counts[counts > 0],
                   sep = ": ", collapse = ", "), ").")
   }
-    
+
   if (method == "squeeze") {
     N <- nrow(Y)
     if (N < 2) {
@@ -256,8 +256,7 @@ variation_matrix <- function(V, basis) {
 pair_index <- function(D) t(utils::combn(D, 2))
 
 # Describe each basis column as "first group / second group" when it is a
-# balance (equal weights within each side); otherwise use its column name
-# (internal).
+# balance (equal weights within each side); otherwise use its column name.
 contrast_labels <- function(basis) {
   parts <- rownames(basis)
   if (is.null(parts)) parts <- paste0("p", seq_len(nrow(basis)))
@@ -273,7 +272,7 @@ contrast_labels <- function(basis) {
 }
 
 # If the rows of the basis are named after the parts, put them in the
-# order of `parts`, keeping the contrast labels (internal). Otherwise the
+# order of `parts`, keeping the contrast labels. Otherwise the
 # rows are taken to be in that order already.
 match_basis <- function(basis, parts) {
   if (is.null(rownames(basis)) || is.null(parts) ||

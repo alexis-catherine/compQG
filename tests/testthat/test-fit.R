@@ -19,10 +19,10 @@ test_that("fit_comp_animal() runs and summarises", {
   # the seed is reported, and reusing it reproduces the summary exactly
   s2 <- compQG(fit, n_mc = 500, seed = attr(s, "seed"))
   expect_equal(s2$estimate, s$estimate)
-  expect_output(print(s), paste0("seed ", attr(s, "seed")))
+  expect_output(print(s), paste0("seed: ", attr(s, "seed")))
   # rows are printed in sections, each with a short explanation
-  expect_output(print(s), "Range of heritability")
-  expect_output(print(s), "forced by the unit sum")
+  expect_output(print(s), "Range of h2")
+  expect_output(print(s), "unit sum")
   expect_equal(compQG:::summary_section(c("h2_min", "gmax[p1]",
     "h2_logratio[p1/p2]", "h2_logratio[p1+p2/p3]", "rG_F_M[p1/p2]",
     "rG_coord[a / b ~ c / d]", "prop_batch_logratio[p1/p2]")),
@@ -33,7 +33,6 @@ test_that("fit_comp_animal() runs and summarises", {
   expect_s3_class(sm, "summary.MCMCglmm")
   expect_output(print(sm), "G-structure")
   expect_output(print(sm), "z1 = p1 / p2\\+p3")
-  expect_output(print(sm), "compQG\\(fit\\)")
   expect_false(any(grepl("G-structure", capture.output(print(s)))))
   # the user's random number stream is left untouched
   set.seed(1); a <- runif(1)
@@ -74,7 +73,7 @@ test_that("covariates: proportion-scale summaries average over the data", {
   # the mean composition used for back-transformation matches the data
   V <- compQG:::draw_covariances(fit$model, 1, fit$dims)
   set.seed(1)
-  bt <- to_proportion_scale(pred, V$animal, V$units, fit$basis, n_mc = 2e4)
+  bt <- comp_to_proportion(pred, V$animal, V$units, fit$basis, n_mc = 2e4)
   expect_equal(unname(bt$mean), unname(colMeans(dat[c("p1", "p2", "p3")])),
                tolerance = 0.05)
   s <- compQG(fit, n_mc = 200)
@@ -248,7 +247,7 @@ test_that("birth-year-like covariates fit, and bad data gets clear errors", {
     fit <- fit_comp_animal(dat, parts, ped, covariates = "birth_year",
                            scale_covariates = TRUE,
                            nitt = 300, burnin = 100, thin = 2),
-    "treated as percentages")
+    "read as percentages")
   expect_s3_class(fit, "comp_animal")
   expect_named(fit$covariate_scaling, "birth_year")
   # unscaled by default, with a warning that suggests scaling
@@ -271,7 +270,7 @@ test_that("birth-year-like covariates fit, and bad data gets clear errors", {
 
   # id column with another name
   names(dat)[names(dat) == "animal"] <- "id"
-  expect_error(fit_comp_animal(dat, parts, ped), 'id = "id"')
+  expect_error(fit_comp_animal(dat, parts, ped), 'set .id.')
   names(dat)[names(dat) == "id"] <- "animal"
 
   # incomplete records: error with counts, or dropped on request
@@ -293,7 +292,7 @@ test_that("birth-year-like covariates fit, and bad data gets clear errors", {
     list(message = "in callr subprocess",
          parent = simpleError("Mixed model equations singular")))),
     error = function(e) e)
-  expect_error(compQG:::mcmcglmm_error(e), "Common causes")
+  expect_error(compQG:::mcmcglmm_error(e), "singular")
   expect_error(compQG:::mcmcglmm_error(e, scaled = FALSE),
                "scale_covariates = TRUE")
 })
@@ -334,8 +333,8 @@ test_that("outside traits are fitted jointly with the composition", {
   expect_true(all(c("h2_trait[bmi]", "R2_genetic[bmi]", "rG_prop_trait[bmi ~ a]",
                     "rG_logratio_trait[bmi ~ a/b]", "h2_prop[a]")
                   %in% s$parameter))
-  expect_output(print(s), "Genetic R-squared")
-  expect_output(print(summary(fit)), "trait\\(s\\): `bmi`")
+  expect_output(print(s), "explained by the composition")
+  expect_output(print(summary(fit)), "Outside traits.*`bmi`")
 
   # with by: per-group trait summaries and a cross-group rG for the trait
   dat$sex <- rep(c("F", "M"), length.out = nrow(dat))
@@ -347,7 +346,7 @@ test_that("outside traits are fitted jointly with the composition", {
 
   dat$txt <- "x"
   expect_error(fit_comp_animal(dat, parts, ped, traits = "txt"), "numeric")
-  expect_error(fit_comp_animal(dat, parts, ped, traits = "a"), "cannot also")
+  expect_error(fit_comp_animal(dat, parts, ped, traits = "a"), "used twice")
 })
 
 test_that("non-Gaussian outside traits: poisson and threshold", {
@@ -371,7 +370,7 @@ test_that("non-Gaussian outside traits: poisson and threshold", {
   s <- compQG(fit, n_mc = 50, prop_method = "delta")
   expect_true(all(c("h2_trait[cnt]", "h2_trait[sick]", "R2_genetic[sick]",
                     "rG_traits[cnt ~ sick]") %in% s$parameter))
-  expect_output(print(s), "latent scale")
+  expect_output(print(s), "Latent scale")
 
   expect_error(fit_comp_animal(dat, parts, ped, traits = "bmi",
                                trait_family = "poisson"), "whole")

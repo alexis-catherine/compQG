@@ -1,239 +1,193 @@
-# Model fitting. Moved from sim_compGLMM.R section 5 (make_prior,
-# fit_mv_animal). The wrapper's job is to hide the multivariate MCMCglmm
-# formula and to remember the basis and the list of variance components, so
-# that summaries can be mapped back.
+# Model fitting: builds the multivariate MCMCglmm model and keeps the basis
+# and variance-component layout so the summaries can be mapped back.
 
 #' Fit a compositional animal model
 #'
-#' Transforms the parts to ilr coordinates and fits a multivariate Gaussian
-#' animal model with unstructured covariance matrices, using
-#' [MCMCglmm::MCMCglmm()].
+#' Transforms the parts to ilr coordinates and fits a multivariate animal
+#' model to them with [MCMCglmm::MCMCglmm()].
 #'
-#' The model is `cbind(z1, ..., z_{D-1}) ~ trait - 1` (plus
-#' `trait:covariate` terms), `random = ~ us(trait):animal` (plus one
-#' `us(trait):` term per extra random effect), `rcov = ~ us(trait):units`.
+#' The basic model is `cbind(z1, ..., z_{D-1}) ~ trait - 1`, with
+#' `random = ~ us(trait):animal` and `rcov = ~ us(trait):units`. Each
+#' option below adds terms; `vignette("model-extensions")`,
+#' `vignette("repeated-measures")` and `vignette("outside-traits")` show
+#' the terms and when to use them.
 #'
-#' Extra random effects named in `random` are grouping factors with
-#' independent levels, such as dam identity for maternal effects or a
-#' litter, cage or batch. They are not linked to the pedigree; for a
-#' maternal *genetic* effect, use `maternal = TRUE`.
-#'
-#' The default chain is short, for a first look. For results to report, run
-#' longer and thin more (for example `nitt = 203000, thin = 200`), and
-#' check the effective sample sizes in [compQG()].
+#' The default chain is for a first look only. See
+#' `vignette("priors-convergence")` for chain lengths and the priors.
 #'
 #' @param data Data frame with one row per record.
-#' @param parts Names of the columns of `data` holding the composition
-#'   (proportions, percentages or counts). Each row is rescaled to sum to 1,
-#'   so totals may differ between individuals; a warning reports the range
-#'   of the row sums when that changes anything. Rows that all sum to 100
-#'   are taken as percentages, with a message instead. List every part,
-#'   including any remainder (such as water in milk), since a missing part
-#'   changes every log-ratio. Zeros are an error; see [replace_zeros()].
+#' @param parts Columns of `data` holding the composition (proportions,
+#'   percentages or counts). Rows are rescaled to sum to 1, with a warning
+#'   giving the range of row sums. List every part, including any
+#'   remainder such as water in milk. Zeros are an error; see
+#'   [comp_replace_zeros()].
 #' @param pedigree Data frame of id, dam and sire. Columns named `dam` and
-#'   `sire` (in any case) are found by name, with the first other column
-#'   as the id; otherwise the first three columns are taken as id, dam,
-#'   sire. Parent codes `0`, `""` and `NA` mean unknown. Parents that are
-#'   not listed as individuals are added as founders, and the pedigree is
-#'   sorted so parents come before offspring.
-#' @param id Name of the column of `data` holding individual ids, which
-#'   must match the pedigree ids.
-#' @param covariates Optional names of columns of `data` to include as
-#'   fixed effects, each with a separate coefficient per ilr coordinate.
-#'   Numeric covariates are used as they are unless `scale_covariates =
-#'   TRUE`.
-#' @param scale_covariates If `TRUE`, each numeric covariate is passed
-#'   through [scale()] (centred, and divided by its standard deviation)
-#'   before fitting; the centres and scales are kept in
-#'   `fit$covariate_scaling`. Use it for covariates with a large mean and a
-#'   small spread, such as birth year, which can otherwise make MCMCglmm's
-#'   equations numerically singular. Only the meaning of the slopes in
-#'   `fit$model$Sol` changes (per standard deviation instead of per unit);
-#'   the summaries are the same either way. With `FALSE` (default), a
-#'   warning suggests it when a covariate looks likely to cause trouble.
-#' @param random Optional names of columns of `data` to include as extra
-#'   random effects, each with its own unstructured covariance matrix.
-#' @param by Optional name of a column of `data` (usually sex) that splits
-#'   the records into groups with their own genetic and residual matrices.
-#'   The additive genetic matrix becomes `us(trait:by)`, so it holds a full
-#'   genetic matrix for each group plus the genetic covariances between
-#'   groups, which relatives of different groups make estimable. Each group
-#'   gets its own residual matrix, with no residual covariance between
-#'   groups, since a record belongs to one group only. Each group also gets
-#'   its own mean. Extra random effects stay shared across groups.
-#' @param repeated Set to `TRUE` when individuals have more than one
-#'   record. This adds a permanent-environment effect for each individual
-#'   (reported as `permanent`), which keeps repeated records from being
-#'   treated as independent.
-#' @param maternal If `TRUE`, add a maternal genetic effect: each record
-#'   gets the genetic value of its dam (taken from `pedigree`) for maternal
-#'   performance, with covariances between relatives from the pedigree.
-#'   It is reported as `maternal`, so the summaries gain
-#'   `prop_maternal_logratio[a/b]`, the share of each log-ratio's variance
-#'   due to maternal genetic effects (m2), and that variance is counted in
-#'   the phenotypic variance. Records whose dam is unknown get a separate,
-#'   unrelated dam each. The covariance between direct and maternal
-#'   genetic effects is assumed to be zero: MCMCglmm cannot estimate it for
-#'   several traits at once. To separate maternal genetic from maternal
-#'   environmental effects, also pass a column of dam ids in `random`, so
-#'   that dams with several offspring share an environmental effect.
-#' @param age Optional name of a numeric column (such as age or days in
-#'   milk) for a random regression model of repeated records. The genetic
-#'   values, and with `repeated = TRUE` the permanent-environment values,
-#'   of each ilr coordinate then follow a curve in `age`: a Legendre
-#'   polynomial of degree `age_order` (Kirkpatrick et al. 1990), and the
-#'   mean curve gets the same polynomial as fixed effects. [compQG()]
-#'   reports every summary at chosen ages, and `plot(type = "age")` draws
-#'   them against age. Not yet available with `by` or `traits`.
-#' @param age_order Degree of the Legendre polynomial: 1 (default) for
-#'   straight lines, 2 for curves. Each degree adds `D - 1` coefficients
-#'   per individual, so the genetic matrix has `(D - 1) * (age_order + 1)`
-#'   rows: keep it low.
-#' @param age_breaks Optional break points that split `age` into classes,
-#'   each with its own residual matrix, such as `c(1, 3, 5)` for classes
-#'   below 1, 1 to 3, 3 to 5, and 5 and above. Default: one residual matrix.
-#'   Residual variance that changes with age but is forced to be equal
-#'   inflates the genetic variance where the residual is truly largest.
-#' @param basis ilr basis from [comp_ilr_basis()] or [comp_sbp_basis()]. If
-#'   its rows are named after the parts, they are matched to `parts` by
-#'   name; otherwise they are taken in the order of `parts`. Defaults to
-#'   the pivot basis
-#'   in the order of `parts`. The summaries from [comp_posterior()] do not
-#'   depend on this choice.
-#' @param traits Optional names of numeric columns of `data` holding other
-#'   traits, such as body mass index, to model jointly with the
-#'   composition. The genetic and residual matrices then cover the ilr
-#'   coordinates and these traits together, and [compQG()] reports each
-#'   trait's heritability, its genetic correlation with each part's
-#'   proportion and with each log-ratio, and the share of its genetic
-#'   variance explained by the composition's genetic values. Missing
-#'   values in these traits are allowed (MCMCglmm imputes them). Each
-#'   trait is centred and rescaled to the average variance of the ilr
-#'   coordinates before fitting, so the shared prior suits both; the
-#'   centres and scales are kept in `fit$trait_scaling`. None of the
-#'   reported summaries depend on this rescaling.
-#' @param trait_family Family of each outside trait: `"gaussian"`
-#'   (default), `"poisson"` for counts, or `"threshold"` for binary or
-#'   ordered categories (a probit liability model). Give one value for all
-#'   traits or one per trait. Non-Gaussian traits are not rescaled. Their
-#'   heritabilities and genetic correlations are on the latent scale (the
-#'   log scale for `"poisson"`, the liability scale for `"threshold"`); the
-#'   QGglmm package converts latent-scale parameters to the observed scale.
-#'   For `"threshold"` traits the residual variance cannot be estimated and
-#'   is fixed at 1, so these traits are placed after all others in the
-#'   model (MCMCglmm's `fix` applies to the last block). Non-Gaussian
-#'   traits mix more slowly, so run longer chains.
-#' @param by_genetic How the genetic matrix is built when `by` is used.
-#'   `"full"` (default) estimates one unstructured matrix over trait x group,
-#'   so each group's genetic matrix and the cross-group covariances are all
-#'   free. `"shared"` splits each group's genetic values into a part shared
-#'   by all groups and a group-specific deviation: the genetic matrix of
-#'   group g is `G0 + G_g` and the cross-group covariance is `G0`. That
-#'   needs fewer parameters when there are many responses, and keeps
-#'   cross-group genetic correlations between 0 and 1. In simulations (600
-#'   animals per sex, true cross-sex correlation 0.66), `"full"` estimated
-#'   0.43 and `"shared"` 0.52, with narrower intervals but slightly lower
-#'   coverage. Keep `"full"` in general; try `"shared"` when the
-#'   cross-group correlation is the main question and you expect it to be
-#'   positive.
-#' @param random_structure Structure of the extra random effects in
-#'   `random` and the permanent-environment effect: `"us"` (default), a
-#'   full covariance matrix, or `"idv"`, one variance shared by every ilr
-#'   coordinate (`V = sigma^2 I`). `"idv"` estimates a single parameter per
-#'   effect, which helps for nuisance effects with few levels (batch,
-#'   cage), and it does not depend on the ilr basis. It cannot be combined
-#'   with `traits`, whose scale differs from the coordinates'.
-#' @param prune If `TRUE`, ancestors that carry no information for the
-#'   records (no phenotyped descendants linking them to others) are
-#'   removed from the pedigree with [MCMCglmm::prunePed()] before fitting.
-#'   The results are the same, and deep pedigrees fit faster.
-#' @param drop_incomplete If `FALSE` (default), stop when some records have
-#'   missing parts, covariates or ids, or ids not in the pedigree, with a
-#'   count of each. If `TRUE`, drop those records and report how many.
-#' @param prior `"px"` (default): parameter-expanded prior on the
-#'   random-effect covariances. `"iw"`: inverse-Wishart with an isotropic
-#'   scale. In simulations (4 replicates, 1,200 animals, 50,000 iterations)
-#'   `"iw"` pulled weak heritabilities up and genetic correlations toward
-#'   zero, and its 95% intervals covered the truth 92% of the time against
-#'   99% for `"px"`. `"px"` can mix more slowly, so check effective sample
-#'   sizes. The same prior is used for every random effect.
+#'   `sire` are found by name; otherwise the first three columns are used.
+#'   Unknown parents are `0`, `""` or `NA`. Missing founders are added and
+#'   the pedigree is sorted. Leave `NULL` when you give `relmat`.
+#' @param relmat Instead of a pedigree: either a relationship matrix
+#'   among individuals, such as a genomic relationship matrix (GRM), with
+#'   the ids as row and column names; or a phylogeny (an `ape` `"phylo"`
+#'   tree whose tip labels are the ids) for a phylogenetic model across
+#'   species. A matrix must be positive definite; a GRM often needs a small
+#'   value added to its diagonal first. A tree is scaled to a root-to-tip
+#'   height of 1, so with a phylogeny `h2_*` is phylogenetic heritability,
+#'   the share of variance that follows the phylogeny (Lynch 1991; Pagel's
+#'   lambda). `maternal` and `prune` need a pedigree.
+#' @param id Column of `data` holding the individual ids.
+#' @param covariates Columns of `data` to fit as fixed effects, with one
+#'   coefficient per ilr coordinate.
+#' @param scale_covariates If `TRUE`, numeric covariates are centred and
+#'   scaled before fitting (kept in `fit$covariate_scaling`). Use it for
+#'   covariates such as birth year that make the equations singular. The
+#'   summaries do not change.
+#' @param random Columns of `data` to fit as extra random effects (batch,
+#'   cage, litter, dam). They are not linked to the pedigree.
+#' @param by Column of `data`, usually sex, splitting records into groups
+#'   with their own genetic and residual matrices and means. The genetic
+#'   covariances between groups are estimated too.
+#' @param repeated If `TRUE`, add a permanent-environment effect
+#'   (`permanent`) for individuals with several records, and report
+#'   repeatabilities.
+#' @param maternal If `TRUE`, add a maternal genetic effect (`maternal`)
+#'   linked through the dams in `pedigree`. The direct-maternal covariance
+#'   is fixed at zero. Unknown dams become unrelated founders, one per
+#'   individual.
+#' @param age Numeric column (age, days in milk) for a random regression
+#'   model: genetic and, with `repeated = TRUE`, permanent-environment
+#'   values follow Legendre polynomials in `age` (Kirkpatrick et al.
+#'   1990). Not yet available with `by` or `traits`.
+#' @param age_order Degree of the polynomial: 1 (lines), 2 or 3 (curves),
+#'   or 0 (no change with age). Give two values, such as `c(2, 1)`, for
+#'   different genetic and permanent-environment degrees.
+#' @param age_bin Bin width for `age`, such as 1, 5 or 10. Ages are
+#'   rounded to the nearest multiple of `age_bin` before fitting. Default:
+#'   exact ages.
+#' @param age_mean_order Degree of the fixed mean curve in `age`. Default:
+#'   the largest of `age_order`, and at least 1.
+#' @param age_breaks Break points splitting `age` into classes with their
+#'   own residual matrices, such as `c(1, 3, 5)`. Default: one residual
+#'   matrix.
+#' @param basis ilr basis from [comp_ilr_basis()] or [comp_sbp_basis()],
+#'   matched to `parts` by row name. Default: the pivot basis. Only the
+#'   coordinate summaries depend on it.
+#' @param traits Numeric columns of `data` holding other traits to fit
+#'   jointly with the composition. Missing values are allowed. Gaussian
+#'   traits are centred and rescaled before fitting (kept in
+#'   `fit$trait_scaling`); summaries do not depend on this.
+#' @param trait_family Family of each trait in `traits`: `"gaussian"`,
+#'   `"poisson"` or `"threshold"` (probit). One value, or one per trait.
+#'   Non-Gaussian traits are summarised on the latent scale. Threshold
+#'   traits have their residual variance fixed at 1 and are placed last.
+#' @param by_genetic With `by`: `"full"`, one unstructured matrix over
+#'   trait x group, or `"shared"`, group genetic matrices `G0 + G_g` with
+#'   cross-group covariance `G0`, which keeps cross-group correlations
+#'   between 0 and 1.
+#' @param random_structure Structure of the extra random effects and the
+#'   permanent environment: `"us"`, a full matrix, or `"idv"`, one
+#'   variance shared by all coordinates. `"idv"` is basis-free and cannot
+#'   be used with `traits`.
+#' @param threshold_prior `"probit"` gives threshold-trait means a normal
+#'   prior with variance 1 plus the number of variance components, and
+#'   keeps `alpha.V = 1` for their rows. `"same"` uses the prior of the
+#'   other responses and flat fixed-effect priors.
+#' @param prune If `TRUE`, drop pedigree members that carry no information
+#'   ([MCMCglmm::prunePed()]). Results are unchanged.
+#' @param drop_incomplete If `TRUE`, drop records with missing values or
+#'   ids not in the pedigree; if `FALSE`, stop.
+#' @param prior Prior on the covariance matrices, all with an isotropic
+#'   scale of half the mean ilr variance: `"px"`, parameter expanded with
+#'   `alpha.V = 1` and `nu = d + 1`; `"iw"`, inverse-Wishart with
+#'   `nu = d`; `"px_wide"`, parameter expanded with `alpha.V = 1000` and
+#'   `nu = d`. Check it with [comp_prior_check()].
 #' @param nitt,burnin,thin MCMC iterations, burn-in and thinning interval.
-#' @param progress Show a progress bar with an estimated time remaining?
-#'   On by default in interactive sessions and off otherwise (scripts,
-#'   tests, R CMD check). The chain then runs in a background R process,
-#'   which needs the 'callr' and 'cli' packages; without them, MCMCglmm's
-#'   own iteration counter is printed instead. Results are identical with
-#'   and without the progress bar.
-#' @param verbose Print MCMCglmm's own iteration counter? Ignored when
+#' @param progress Show a progress bar? Runs the chain in a background
+#'   process and needs 'callr' and 'cli'. Results are the same.
+#' @param verbose Print MCMCglmm's iteration counter? Ignored with
 #'   `progress = TRUE`.
-#' @param ... Further arguments passed to [MCMCglmm::MCMCglmm()].
+#' @param ... Passed to [MCMCglmm::MCMCglmm()].
 #' @return An object of class `comp_animal`: a list with the MCMCglmm fit
-#'   (`model`), the `basis`, the `parts`, the variance `components` and
-#'   their dimensions (`dims`) in the order MCMCglmm stores them, the
-#'   `inputs` (every argument, used to refit the model), the `by`
-#'   column and its `levels` if used, and the `call`.
+#'   (`model`), the `basis`, `parts`, the variance `components` and their
+#'   `dims` in MCMCglmm's order, the `prior`, the `inputs` used to refit,
+#'   and the `call`.
+#' @references
+#' Hadfield JD (2010). MCMC methods for multi-response generalized linear
+#' mixed models: the MCMCglmm R package. Journal of Statistical Software
+#' 33(2):1-22. \doi{10.18637/jss.v033.i02}
+#'
+#' Kirkpatrick M, Lofsvold D, Bulmer M (1990). Analysis of the inheritance,
+#' selection and evolution of growth trajectories. Genetics 124:979-993.
+#' \doi{10.1093/genetics/124.4.979}
+#' @seealso [compQG()] for the results, [comp_diagnostics()] and
+#'   [comp_gelman()] for convergence, [comp_prior_check()] for the prior.
 #' @export
 #' @examples
-#' \donttest{
+#' # A tiny chain, so the example runs in about a second.
 #' set.seed(1)
 #' ped <- simulate_pedigree(n_gen = 2, n_per_gen = 100, n_sires = 10)
 #' dat <- simulate_comp(ped, comp_params())
 #' fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
 #'                        pedigree = ped, nitt = 1500, burnin = 500, thin = 5)
 #' fit
-#' }
-fit_comp_animal <- function(data, parts, pedigree, id = "animal",
+#' compQG(fit, prop_method = "delta")
+fit_comp_animal <- function(data, parts, pedigree = NULL, id = "animal",
                             covariates = NULL, random = NULL, by = NULL,
                             repeated = FALSE, maternal = FALSE,
                             age = NULL, age_order = 1, age_breaks = NULL,
+                            age_bin = NULL, age_mean_order = NULL,
                             basis = NULL,
                             traits = NULL, trait_family = "gaussian",
                             drop_incomplete = FALSE,
                             scale_covariates = FALSE,
                             by_genetic = c("full", "shared"),
                             random_structure = c("us", "idv"),
-                            prune = FALSE,
-                            prior = c("px", "iw"),
+                            threshold_prior = c("probit", "same"),
+                            prune = FALSE, relmat = NULL,
+                            prior = c("px", "iw", "px_wide"),
                             nitt = 13000, burnin = 3000, thin = 10,
                             progress = interactive(), verbose = FALSE, ...) {
   prior <- match.arg(prior)
   by_genetic <- match.arg(by_genetic)
   random_structure <- match.arg(random_structure)
+  threshold_prior <- match.arg(threshold_prior)
   # Keep every input, so comp_prior_sensitivity() and comp_gelman() can
   # refit exactly the same model.
   inputs <- c(mget(setdiff(names(formals()), "..."), envir = environment()),
               list(...))
   if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
-  # MCMCglmm has no offset argument, and it silently ignores offset() terms
-  # in a formula, so an offset would be dropped without any message. Stop
-  # here and say so instead.
-  dots <- names(list(...))
-  if ("offset" %in% dots || any(grepl("offset\\(", covariates))) {
-    stop("Offsets are not supported: MCMCglmm ignores them without warning, ",
-         "so the model would be fitted as if there were no offset.\n",
-         "For compositions, an offset for total counts or sequencing depth is ",
-         "not needed: log-ratios do not depend on the row total. Any other ",
-         "known effect can be subtracted from the ilr coordinates before ",
-         "fitting, or added as a covariate.", call. = FALSE)
+  # MCMCglmm silently drops offset() terms.
+  if ("offset" %in% names(list(...)) || any(grepl("offset\\(", covariates))) {
+    stop("Offsets are not supported (MCMCglmm ignores them).", call. = FALSE)
   }
-  if (!is.null(by) && (length(by) != 1 || !is.character(by))) {
-    stop("`by` must be a single column name.", call. = FALSE)
-  }
+  check_name(by, "by")
+  check_name(age, "age")
+  check_name(id, "id", null_ok = FALSE)
   if (!is.null(age)) {
-    if (length(age) != 1 || !is.character(age)) {
-      stop("`age` must be a single column name.", call. = FALSE)
-    }
     if (!is.null(by) || length(traits)) {
       stop("Random regression (`age`) cannot yet be combined with `by` or ",
            "`traits`.", call. = FALSE)
     }
-    if (!age_order %in% 1:3) {
-      stop("`age_order` must be 1, 2 or 3.", call. = FALSE)
+    if (!is.numeric(age_order) || !length(age_order) %in% 1:2 ||
+        !all(age_order %in% 0:3)) {
+      stop("`age_order` must be one or two of 0, 1, 2, 3.", call. = FALSE)
+    }
+    if (length(age_order) == 2 && !repeated) {
+      stop("A second `age_order` is for the permanent-environment effect; ",
+           "set `repeated = TRUE`.", call. = FALSE)
+    }
+    if (is.null(age_mean_order)) age_mean_order <- max(1, age_order)
+    if (!age_mean_order %in% 0:3) {
+      stop("`age_mean_order` must be 0, 1, 2 or 3.", call. = FALSE)
     }
     if (age %in% covariates) {
-      stop("`age` already gets a polynomial mean curve; leave it out of ",
-           "`covariates`.", call. = FALSE)
+      stop("Leave `age` out of `covariates`; it gets a mean curve.",
+           call. = FALSE)
     }
+  }
+  if (is.null(age) && (!is.null(age_breaks) || !identical(age_order, 1) ||
+                       !is.null(age_mean_order) || !is.null(age_bin))) {
+    stop("`age_breaks`, `age_bin`, `age_order` and `age_mean_order` need ",
+         "`age`.", call. = FALSE)
   }
   extra <- unique(c(covariates, random, by, age))
   if (!is.null(traits)) {
@@ -242,28 +196,33 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
     }
     clash <- intersect(traits, c(parts, extra, id))
     if (length(clash)) {
-      stop("`traits` cannot also be parts, covariates, random effects, `by` ",
-           "or the id: ", paste(clash, collapse = ", "), call. = FALSE)
+      stop("Columns used twice: ", paste(clash, collapse = ", "), call. = FALSE)
     }
   }
-  if (length(id) != 1 || !is.character(id)) {
-    stop("`id` must be a single column name.", call. = FALSE)
-  }
   if (!id %in% names(data)) {
-    guess <- names(data)[tolower(names(data)) %in%
-                           c("id", "animal", "ind", "individual", "cow",
-                             "animal_id", "animalid")]
-    stop("`data` has no column `", id, "` holding individual ids. ",
-         if (length(guess)) paste0("Did you mean `id = \"", guess[1], "\"`? ")
-         else "Name the id column with `id = `. ",
-         "The ids must match the first column of `pedigree`.", call. = FALSE)
+    stop("`data` has no id column `", id, "`; set `id`.", call. = FALSE)
   }
   missing_cols <- setdiff(c(parts, extra, traits), names(data))
   if (length(missing_cols) > 0) {
     stop("Columns not found in `data`: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
   }
-  ped <- check_pedigree(pedigree)
+  if (is.null(pedigree) == is.null(relmat)) {
+    stop("Give either `pedigree` or `relmat`.", call. = FALSE)
+  }
+  if (!is.null(relmat)) {
+    if (maternal || prune) {
+      stop("`maternal` and `prune` need a pedigree, not `relmat`.",
+           call. = FALSE)
+    }
+    rel <- check_relmat(relmat)
+    ped <- NULL
+    known_ids <- rel$ids
+  } else {
+    rel <- NULL
+    ped <- check_pedigree(pedigree)
+    known_ids <- ped$animal
+  }
   data[[id]] <- as_id(data[[id]])
 
   # Records that cannot be used: missing values, or ids not in the pedigree.
@@ -274,7 +233,8 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
       if (length(extra)) !stats::complete.cases(data[extra]) else
         rep(FALSE, nrow(data)),
     "missing id" = is.na(data[[id]]),
-    "id not in `pedigree`" = !is.na(data[[id]]) & !data[[id]] %in% ped$animal)
+    "id not in the pedigree or `relmat`" = !is.na(data[[id]]) &
+      !data[[id]] %in% known_ids)
   families <- c("gaussian", "poisson", "threshold")
   if (length(traits)) {
     if (!length(trait_family) %in% c(1, length(traits)) ||
@@ -416,16 +376,45 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   if (!is.null(age)) {
     a <- data[[age]]
     if (!is.numeric(a)) stop("`age` must be a numeric column.", call. = FALSE)
-    if (length(unique(a)) < age_order + 1) {
-      stop("`age` needs at least ", age_order + 1, " distinct values for ",
-           "`age_order = ", age_order, "`.", call. = FALSE)
+    if (!is.null(age_bin)) {
+      if (!is.numeric(age_bin) || length(age_bin) != 1 || !(age_bin > 0)) {
+        stop("`age_bin` must be one positive number.", call. = FALSE)
+      }
+      a <- round(a / age_bin) * age_bin
     }
-    age_info <- list(column = age, order = age_order, range = range(a),
-                     breaks = age_breaks, counts = table(a))
+    orders <- c(mean = age_mean_order, animal = age_order[1],
+                permanent = if (repeated) age_order[length(age_order)])
+    if (length(unique(a)) <= max(orders)) {
+      stop("`age` needs at least ", max(orders) + 1, " distinct values for ",
+           "polynomials of degree ", max(orders), ".", call. = FALSE)
+    }
+    age_info <- list(column = age, order = max(orders), orders = orders,
+                     range = range(a), breaks = age_breaks, bin = age_bin,
+                     counts = table(a))
     L <- legendre_basis(a, age_info)
-    for (j in seq_len(age_order)) model_data[[paste0("L", j)]] <- L[, j + 1]
+    for (j in seq_len(max(orders))) model_data[[paste0("L", j)]] <- L[, j + 1]
+    # Ages near the ends of the range with few records leave the ends of
+    # the curves to the polynomial alone.
+    span <- diff(range(a))
+    ends <- c(low = mean(a <= min(a) + span / 5),
+              high = mean(a >= max(a) - span / 5))
+    if (any(ends < 0.05)) {
+      warning("Under 5% of records in the ",
+              paste(c(low = "lowest", high = "highest")[names(ends)[ends < 0.05]],
+                    collapse = " and "), " fifth of the `age` range.",
+              call. = FALSE)
+    }
     if (!is.null(age_breaks)) {
+      if (!is.numeric(age_breaks) || anyNA(age_breaks) ||
+          anyDuplicated(age_breaks)) {
+        stop("`age_breaks` must be distinct numbers.", call. = FALSE)
+      }
       cls <- age_class(a, age_breaks)
+      empty <- levels(cls)[table(cls) == 0]
+      if (length(empty)) {
+        stop("No records in age class(es) ", paste(empty, collapse = ", "),
+             "; change `age_breaks`.", call. = FALSE)
+      }
       model_data$age_class <- cls
       age_info$classes <- levels(cls)
       if (min(table(cls)) < 10 * k) {
@@ -455,7 +444,8 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # a separate slope per coordinate for each covariate.
   means <- if (is.null(by)) "trait - 1" else paste0("trait:", by, " - 1")
   rhs <- c(means, if (length(covariates)) paste0("trait:", covariates),
-           if (!is.null(age)) paste0("trait:L", seq_len(age_order)))
+           if (!is.null(age) && age_mean_order > 0)
+             paste0("trait:L", seq_len(age_mean_order)))
   fixed <- as.formula(paste0("cbind(", paste(resp_all, collapse = ", "), ") ~ ",
                              paste(rhs, collapse = " + ")))
 
@@ -463,14 +453,14 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # covers trait x group, so it is an (m * groups) square matrix. With
   # "shared", a shared m x m term plus one deviation term per group.
   shared_by <- !is.null(by) && by_genetic == "shared"
-  rr <- if (!is.null(age)) {
-    paste0("us(trait", paste0(" + trait:L", seq_len(age_order),
-                              collapse = ""), ")")
+  rr <- function(order) {
+    paste0("us(trait", if (order > 0) paste0(" + trait:L", seq_len(order),
+                                             collapse = ""), ")")
   }
   if (!is.null(age)) {
-    animal_term <- paste0(rr, ":animal")
+    animal_term <- paste0(rr(age_info$orders[["animal"]]), ":animal")
     animal_names <- "animal"
-    animal_dims <- m * (age_order + 1)
+    animal_dims <- m * (age_info$orders[["animal"]] + 1)
   } else if (is.null(by)) {
     animal_term <- "us(trait):animal"
     animal_names <- "animal"
@@ -504,9 +494,11 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
                     length(other_terms))
   # With random regression the permanent-environment effect also follows
   # a curve in age.
-  if (!is.null(age) && repeated) {
-    other_formula[other_terms == "permanent"] <- paste0(rr, ":permanent")
-    other_dims[other_terms == "permanent"] <- m * (age_order + 1)
+  if (!is.null(age) && repeated && age_info$orders[["permanent"]] > 0) {
+    other_formula[other_terms == "permanent"] <-
+      paste0(rr(age_info$orders[["permanent"]]), ":permanent")
+    other_dims[other_terms == "permanent"] <-
+      m * (age_info$orders[["permanent"]] + 1)
   }
   random_formula <- as.formula(paste("~", paste(
     c(animal_term, other_formula), collapse = " + ")))
@@ -538,7 +530,9 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
                   rep(random_structure, length(other_terms)),
                   rep("us", length(units_names)))
   names(structures) <- components
-  if (!is.null(age) && repeated) structures["permanent"] <- "us"
+  if (!is.null(age) && repeated && age_info$orders[["permanent"]] > 0) {
+    structures["permanent"] <- "us"
+  }
 
   # Prior scale from the average coordinate variance. Using the trace keeps
   # the scale isotropic, so it does not favour any basis.
@@ -546,6 +540,17 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   # Non-Gaussian traits live on a latent scale with residual variance near
   # 1 (fixed at 1 for threshold traits), so their prior scale is 1.
   scale <- c(rep(scale, k), ifelse(trait_family == "gaussian", scale, 1))
+  # Threshold traits (threshold_prior = "probit"): a working-parameter
+  # variance of 1 on their rows whatever the prior (this matters for
+  # "px_wide"; "px" already uses 1), and a proper prior on their means
+  # instead of a flat one, which can drift on the probit scale.
+  is_thr <- c(rep(FALSE, k), trait_family == "threshold")
+  alpha_one <- is_thr & threshold_prior == "probit"
+  B_prior <- if (any(is_thr) && threshold_prior == "probit") {
+    threshold_fixed_prior(fixed, model_data, resp_all, resp_all[is_thr],
+                          n_terms = length(animal_names) +
+                            length(other_terms) + 1, by = by)
+  }
   fix <- if (any(trait_family == "threshold")) {
     k + which(trait_family == "threshold")[1]
   } else NULL
@@ -559,8 +564,10 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
   }
 
   # Maternal genetic effect: each record's dam, with the pedigree's
-  # relationship matrix. Unknown dams become separate phantom founders.
+  # relationship matrix. Each individual whose dam is unknown gets one
+  # phantom dam of its own, shared by all of its records.
   ginverse <- NULL
+  n_phantom <- 0L
   if (maternal) {
     dam <- as.character(ped$dam[match(as.character(model_data$animal),
                                       as.character(ped$animal))])
@@ -570,10 +577,13 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
            "pedigree.", call. = FALSE)
     }
     if (any(unknown)) {
-      dam[unknown] <- paste0("unknown_dam_", seq_len(sum(unknown)))
-      phantom <- ped[rep(1, sum(unknown)), , drop = FALSE]
+      dam[unknown] <- paste0("unknown_dam_",
+                             as.character(model_data$animal)[unknown])
+      new_dams <- unique(dam[unknown])
+      n_phantom <- length(new_dams)
+      phantom <- ped[rep(1, length(new_dams)), , drop = FALSE]
       phantom[] <- NA
-      phantom$animal <- dam[unknown]
+      phantom$animal <- new_dams
       ped <- rbind(phantom, ped)
     }
     model_data$maternal <- dam
@@ -582,13 +592,16 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
 
   mcmc_args <- c(
     list(fixed = fixed, random = random_formula, rcov = rcov_formula,
-         family = c(rep("gaussian", k), trait_family), pedigree = ped,
+         family = c(rep("gaussian", k), trait_family),
          data = model_data,
          prior = comp_prior(scale, prior,
                             g_dims = c(animal_dims, other_dims),
-                            r_dims = rep(m, length(units_names)), fix = fix),
+                            r_dims = rep(m, length(units_names)), fix = fix,
+                            alpha_one = alpha_one, B = B_prior),
          nitt = nitt, burnin = burnin, thin = thin),
-    if (maternal) list(ginverse = ginverse),
+    if (is.null(rel)) list(pedigree = ped),
+    if (maternal || !is.null(rel))
+      list(ginverse = c(ginverse, if (!is.null(rel)) list(animal = rel$Ainv))),
     list(...))
   # Draw the chain's seed from the session's random stream, so that
   # set.seed() before this call makes the fit reproducible whether or not
@@ -603,6 +616,7 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
          call. = FALSE)
   }
   if (!is.null(by) && !shared_by) check_by_order(model, resp_all, by, levels_by)
+  if (!is.null(age)) check_rr_order(model, resp_all, age_info$orders[["animal"]])
 
   out <- list(model = model, basis = basis, user_basis = user_basis,
               parts = parts, traits = traits, trait_family = trait_family,
@@ -616,42 +630,77 @@ fit_comp_animal <- function(data, parts, pedigree, id = "animal",
               by = by, levels = levels_by,
               groups = if (is.null(by)) NULL else model_data[[by]],
               n_records = nrow(model_data),
+              y = as.vector(as.matrix(model_data[resp_all])),
               n_individuals = length(unique(model_data$animal)),
+              prior_spec = mcmc_args$prior, prior = prior, fix = fix,
+              relationship = if (is.null(rel)) "pedigree" else rel$type,
+              n_phantom_dams = if (maternal) n_phantom else NULL,
               inputs = inputs, call = match.call())
   class(out) <- "comp_animal"
   out
 }
 
-# Priors (internal). `g_dims` and `r_dims` give the dimension of each
+# Priors. `g_dims` and `r_dims` give the dimension of each
 # random-effect and residual covariance matrix, in formula order. Every
 # matrix gets the same isotropic scale.
-comp_prior <- function(scale, prior = c("px", "iw"), g_dims, r_dims,
-                       fix = NULL) {
+comp_prior <- function(scale, prior = c("px", "iw", "px_wide"), g_dims,
+                       r_dims, fix = NULL, alpha_one = FALSE, B = NULL) {
   prior <- match.arg(prior)
+  # nu = d + 1 for "px", d otherwise.
+  extra_nu <- if (prior == "px") 1 else 0
   # `scale` is one value, or one per response; with `by` the genetic matrix
   # repeats the responses once per group (trait index fastest).
   G <- lapply(g_dims, function(d) {
-    g <- list(V = diag(rep_len(scale, d), d), nu = d)
-    if (prior == "px") {
-      g <- c(g, list(alpha.mu = rep(0, d), alpha.V = diag(d) * 1000))
+    g <- list(V = diag(rep_len(scale, d), d), nu = d + extra_nu)
+    if (prior != "iw") {
+      # `alpha_one` marks threshold-trait rows, which keep alpha.V = 1.
+      a <- if (prior == "px") 1 else 1000
+      a <- ifelse(rep_len(alpha_one, d), 1, a)
+      g <- c(g, list(alpha.mu = rep(0, d), alpha.V = diag(a, d)))
     }
     g
   })
   names(G) <- paste0("G", seq_along(G))
   R <- lapply(r_dims, function(d) {
-    rr <- list(V = diag(rep_len(scale, d), d), nu = d)
+    rr <- list(V = diag(rep_len(scale, d), d), nu = d + extra_nu)
     if (!is.null(fix)) rr$fix <- fix
     rr
   })
   # MCMCglmm wants a single R prior as a plain list, several as R1, R2, ...
   if (length(R) == 1) R <- R[[1]] else names(R) <- paste0("R", seq_along(R))
-  list(G = G, R = R)
+  out <- list(G = G, R = R)
+  if (!is.null(B)) out$B <- B
+  out
+}
+
+# Fixed-effect prior with threshold traits: N(0, 1 + n_terms) on their
+# means, flat (1e10) on everything else.
+threshold_fixed_prior <- function(fixed, model_data, resp, thr, n_terms,
+                                  by = NULL) {
+  long <- do.call(rbind, lapply(resp, function(r) {
+    d <- model_data
+    d$trait <- r
+    d
+  }))
+  long$trait <- factor(long$trait, levels = resp)
+  rhs <- stats::delete.response(stats::terms(fixed))
+  cn <- colnames(stats::model.matrix(rhs, long))
+  # Means are "trait<x>", or "trait<x>:<by><level>" in a `by` model.
+  by_cols <- if (is.null(by)) character(0) else
+    paste0(by, levels(factor(model_data[[by]])))
+  is_mean <- vapply(strsplit(cn, ":", fixed = TRUE), function(p) {
+    p[1] %in% paste0("trait", thr) &&
+      (length(p) == 1 || (length(p) == 2 && p[2] %in% by_cols))
+  }, logical(1))
+  V <- rep(1e10, length(cn))
+  V[is_mean] <- 1 + n_terms
+  list(mu = rep(0, length(cn)), V = diag(V, length(cn)))
 }
 
 # The code that splits the trait x group genetic matrix assumes the trait
 # index runs fastest (z1:F, z2:F, ..., z1:M, z2:M, ...). Check that against
 # MCMCglmm's own column names, so a change in MCMCglmm cannot silently
-# scramble the blocks (internal).
+# scramble the blocks.
 check_by_order <- function(model, resp, by, levels_by) {
   lab <- as.vector(outer(paste0("trait", resp), paste0(by, levels_by),
                          paste, sep = ":"))
@@ -665,8 +714,24 @@ check_by_order <- function(model, resp, by, levels_by) {
   invisible(TRUE)
 }
 
+# The random regression code (age_posterior()) assumes the coefficients of
+# us(trait + trait:L1 + ...) run coordinate fastest, then polynomial degree
+# (z1, z2, z1:L1, z2:L1, ...). Check that against MCMCglmm's column names.
+check_rr_order <- function(model, resp, order) {
+  lab <- paste0("trait", resp)
+  for (j in seq_len(order)) lab <- c(lab, paste0("trait", resp, ":L", j))
+  expected <- paste0(rep(lab, times = length(lab)), ":",
+                     rep(lab, each = length(lab)), ".animal")
+  got <- colnames(model$VCV)[seq_along(expected)]
+  if (!identical(got, expected)) {
+    stop("MCMCglmm returned the random regression coefficients in an ",
+         "unexpected order; please report this.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # Covariance matrices of posterior draw `s`, as a named list with one
-# matrix per variance component (internal). MCMCglmm stores VCV as d^2
+# matrix per variance component. MCMCglmm stores VCV as d^2
 # columns per component, in the order of `dims`.
 draw_covariances <- function(model, s, dims, structures = NULL) {
   if (is.null(structures)) structures <- rep("us", length(dims))
@@ -681,19 +746,19 @@ draw_covariances <- function(model, s, dims, structures = NULL) {
   out
 }
 
-# Fixed-effect design matrix of a fit (internal). MCMCglmm stacks the
+# Fixed-effect design matrix of a fit. MCMCglmm stacks the
 # records trait by trait: all records for z1, then all records for z2, ...
 fixed_design <- function(model) as.matrix(model$X)
 
 # Predicted mean of every record from the fixed effects of posterior draw
 # `s`: an n x m matrix, one column per response (the k ilr coordinates,
-# then any outside traits) (internal).
+# then any outside traits).
 fixed_predictions <- function(model, X, k, s) {
   beta <- model$Sol[s, seq_len(ncol(X))]
   matrix(X %*% beta, ncol = k)
 }
 
-# Run MCMCglmm with `args` under `seed` (internal). With `progress`, the
+# Run MCMCglmm with `args` under `seed`. With `progress`, the
 # chain runs in a background R process and a cli progress bar follows the
 # iteration counter that MCMCglmm prints every 1,000 iterations.
 run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE,
@@ -741,25 +806,21 @@ run_mcmcglmm <- function(args, seed, progress = FALSE, verbose = FALSE,
   tryCatch(proc$get_result(), error = on_error)
 }
 
-# Largest "MCMC iteration = N" count in MCMCglmm's printed output (internal).
+# Largest "MCMC iteration = N" count in MCMCglmm's printed output.
 parse_iterations <- function(lines) {
   hits <- regmatches(lines, regexpr("MCMC iteration = [0-9]+", lines))
   if (length(hits) == 0) return(0)
   max(as.numeric(sub("MCMC iteration = ", "", hits)))
 }
 
-# Fixed-effect checks (internal). Stops on covariates that are constant or
-# confounded with other fixed effects. Without scaling, warns about numeric
-# covariates whose mean is large compared with their spread, such as birth
-# year: the column is then almost a multiple of the intercept, which can
-# make MCMCglmm's mixed model equations numerically singular.
+# Stop on constant or confounded covariates; without scaling, warn about
+# covariates nearly collinear with the intercept.
 check_covariates <- function(model_data, covariates, by = NULL,
                              scaled = FALSE) {
   for (v in covariates) {
     x <- model_data[[v]]
     if (length(unique(x)) < 2) {
-      stop("Covariate `", v, "` has the same value in every record, so its ",
-           "effect cannot be separated from the mean. Remove it.",
+      stop("Covariate `", v, "` has the same value in every record.",
            call. = FALSE)
     }
   }
@@ -772,8 +833,7 @@ check_covariates <- function(model_data, covariates, by = NULL,
       risky <- num[ratio > 100]
       if (length(risky)) {
         warning("Covariate(s) ", paste0("`", risky, "`", collapse = ", "),
-                " have a large mean compared with their spread, which can ",
-                "make the model numerically singular. If the fit fails, use ",
+                " have a large mean for their spread; consider ",
                 "`scale_covariates = TRUE`.", call. = FALSE)
       }
     }
@@ -783,39 +843,26 @@ check_covariates <- function(model_data, covariates, by = NULL,
     if (q$rank < ncol(X)) {
       aliased <- colnames(X)[q$pivot[seq(q$rank + 1, ncol(X))]]
       stop("The fixed effects are confounded: ",
-           paste(aliased, collapse = ", "), " can be written as a ",
-           "combination of the other covariates", if (!is.null(by)) " and `by`",
-           ", so their effects cannot be told apart. Remove or merge some ",
-           "covariates (for example, a factor level with no records, or two ",
-           "columns that carry the same information).", call. = FALSE)
+           paste(aliased, collapse = ", "), call. = FALSE)
     }
   }
   invisible(TRUE)
 }
 
-# Rethrow an MCMCglmm error with advice (internal). Errors from the
-# background process are unwrapped so the user sees MCMCglmm's own message.
+# Rethrow an MCMCglmm error, unwrapped from the background process.
 mcmcglmm_error <- function(e, scaled = TRUE) {
   while (inherits(e, "callr_error") && !is.null(e$parent)) e <- e$parent
   msg <- conditionMessage(e)
   if (grepl("singular", msg, ignore.case = TRUE)) {
-    stop("MCMCglmm could not fit the model: ", msg, "\n",
-         "Common causes, in order:\n",
-         if (!scaled) paste0(
-           "* A numeric covariate with a large mean and a small spread, ",
-           "such as birth year. Try `scale_covariates = TRUE`.\n"),
-         "* A fixed effect with too little information: a factor level or ",
-         "`by` group with very few records, or a covariate that nearly ",
-         "duplicates another.\n",
-         "* Very little variation in the composition: check that the parts ",
-         "are the ones you meant.\n",
-         "* A random effect with very few levels; drop it or use it as a ",
-         "covariate instead.", call. = FALSE)
+    stop("MCMCglmm: ", msg,
+         if (!scaled) "; try `scale_covariates = TRUE`",
+         ". See vignette(\"troubleshooting\", package = \"compQG\").",
+         call. = FALSE)
   }
   stop("MCMCglmm stopped with an error: ", msg, call. = FALSE)
 }
 
-# Legendre polynomial columns for random regression (internal): age
+# Legendre polynomial columns for random regression: age
 # rescaled to [-1, 1] over the range seen in the data, then normalised
 # Legendre polynomials of degree 1 to `order`. Column 1 is the constant 1,
 # matching the plain `trait` term of the model.
@@ -824,12 +871,10 @@ legendre_basis <- function(a, info) {
   P <- cbind(1, x, (3 * x^2 - 1) / 2, (5 * x^3 - 3 * x) / 2)
   norm <- sqrt((2 * (0:3) + 1) / 2)
   out <- P[, seq_len(info$order + 1), drop = FALSE]
-  out[, -1] <- sweep(out[, -1, drop = FALSE], 2,
-                     norm[2:(info$order + 1)], "*")
-  out
+  out * rep(c(1, norm[-1])[seq_len(info$order + 1)], each = nrow(out))
 }
 
-# Residual class of each age (internal).
+# Residual class of each age.
 age_class <- function(a, breaks) {
   breaks <- sort(breaks)
   lab <- c(paste0("<", breaks[1]),
@@ -837,4 +882,12 @@ age_class <- function(a, breaks) {
                                           breaks[-1]),
            paste0(">=", breaks[length(breaks)]))
   factor(lab[findInterval(a, breaks) + 1], levels = lab)
+}
+
+# Stop unless x is NULL (when allowed) or a single column name.
+check_name <- function(x, arg, null_ok = TRUE) {
+  if ((is.null(x) && null_ok) || (is.character(x) && length(x) == 1)) {
+    return(invisible())
+  }
+  stop("`", arg, "` must be a single column name.", call. = FALSE)
 }

@@ -1,0 +1,86 @@
+url: https://alexis-catherine.github.io/compQG/
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#0072B2"
+  math-rendering: katex
+
+home:
+  title: "compQG: quantitative genetics of compositional traits"
+
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+
+reference:
+- title: Fit a model
+  desc: >
+    Fit a multivariate animal model to the ilr coordinates of a
+    composition, with optional covariates, random effects, groups,
+    maternal effects, repeated records, random regression and outside
+    traits.
+  contents:
+  - fit_comp_animal
+  - comp_age_models
+- title: Results
+  desc: >
+    Heritabilities, repeatabilities and genetic correlations of parts and
+    log-ratios, on the log-ratio and proportion scales.
+  contents:
+  - compQG
+  - comp_posterior
+  - summary.comp_animal
+  - plot.compQG_summary
+  - plot.comp_animal
+  - tidy.comp_animal
+- title: Convergence and priors
+  desc: Check the chain and the influence of the prior.
+  contents:
+  - comp_diagnostics
+  - comp_gelman
+  - comp_prior_check
+  - plot.comp_prior_check
+  - comp_prior_sensitivity
+- title: Compositions and bases
+  desc: >
+    Log-ratio transforms, bases, zero replacement and the map from the
+    ilr scale to the proportion scale.
+  contents:
+  - comp_ilr
+  - comp_ilr_basis
+  - comp_sbp_basis
+  - comp_replace_zeros
+  - comp_to_proportion
+- title: Simulation
+  desc: Simulate pedigrees and data with known genetic parameters.
+  contents:
+  - simulate_pedigree
+  - comp_params
+  - simulate_comp
+  - simulate_trait
+- title: Package
+  contents:
+  - compQG-package
+
+articles:
+- title: Start here
+  navbar: ~
+  contents:
+  - compQG
+  - '`compositional-primer`'
+  - '`reading-output`'
+- title: Modelling
+  navbar: Modelling
+  contents:
+  - '`custom-bases`'
+  - '`model-extensions`'
+  - '`repeated-measures`'
+  - '`outside-traits`'
+- title: Doing it well
+  navbar: Doing it well
+  contents:
+  - '`priors-convergence`'
+  - '`case-study`'
+  - troubleshooting

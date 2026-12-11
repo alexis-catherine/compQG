@@ -1,0 +1,182 @@
+---
+title: "Outside traits"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Outside traits}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from outside-traits.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Fitting a composition jointly with another trait, such as body mass
+index or udder health, estimates the genetic covariance between them. The
+genetic and residual matrices then cover the ilr coordinates and the
+outside traits together.
+
+Outside traits can be continuous (`"gaussian"`), counts (`"poisson"`) or
+binary (`"threshold"`).
+
+```{r setup}
+library(compQG)
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
+tp <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                  h2 = 0.3)
+dat <- simulate_comp(ped, tp)
+parts <- c("neut", "lymph", "mono", "eos")
+```
+
+## 1. A continuous trait
+
+`simulate_trait()` adds a trait whose genetic value is part composition,
+part its own. Here body mass index has heritability 0.4, and half of its
+genetic variance comes from the genetic value of log(neut / lymph). The
+true value of every summary is attached:
+
+```{r sim}
+dat <- simulate_trait(dat, ped, name = "bmi", h2 = 0.4, R2_genetic = 0.5,
+                      logratio = "neut/lymph", mean = 25, var = 4)
+truth <- attr(dat, "trait_truth")
+round(truth[grepl("h2_trait|R2_genetic|rG_logratio_trait\\[bmi ~ neut/",
+                  names(truth))], 2)
+```
+
+Name the trait in `traits`:
+
+```{r fit}
+fit <- fit_comp_animal(dat, parts, ped, traits = "bmi",
+                       nitt = 23000, burnin = 3000, thin = 20)
+s <- compQG(fit, seed = 1)
+s[grepl("trait|R2_genetic", s$parameter), ]
+```
+
+### The new rows
+
+| Row | Meaning |
+| --- | --- |
+| `h2_trait[bmi]` | Heritability of the trait |
+| `R2_genetic[bmi]` | Share of the trait's genetic variance explained by the composition's genetic values, all parts at once |
+| `rG_prop_trait[bmi ~ part]` | Genetic correlation between the trait and that part's proportion |
+| `rG_logratio_trait[bmi ~ a/b]` | Genetic correlation between the trait and log(a / b) |
+| `rG_traits[x ~ y]` | With several outside traits: their genetic correlation |
+
+`R2_genetic` is the squared multiple genetic correlation between the
+trait and the whole composition: the share of the trait's genetic
+variance that runs through the composition. It does not depend on the
+basis or on a choice of parts.
+
+`rG_logratio_trait` shows which log-ratios carry the shared genetics, free
+of the unit sum. Here
+`rG_logratio_trait[bmi ~ neut/lymph]` stands out, as it should. Add your
+own log-ratios or balances with `logratios =`:
+
+```{r trait-logratios}
+s_lr <- compQG(fit, seed = 1, logratios = c("neut+mono+eos/lymph"))
+s_lr[grepl("^rG_logratio_trait\\[bmi ~ neut\\+", s_lr$parameter), ]
+```
+
+`rG_prop_trait` is shaped by closure: a trait's genetic covariances with
+all the parts sum to zero, so a positive correlation with one part forces
+a negative one elsewhere.
+
+```{r trait-plot, fig.width = 7, fig.height = 5}
+plot(s, sections = c("trait_h2", "trait_r2", "trait_lr", "trait_prop"))
+```
+
+### Scaling
+
+Each Gaussian outside trait is centred and rescaled to the average
+variance of the ilr coordinates before fitting, so one prior suits both.
+The centres and scales are in `fit$trait_scaling`, and none of the
+summaries depend on the rescaling. `comp_diagnostics()` reports the
+trait's fixed effects back in its own units.
+
+Missing values in outside traits are allowed: MCMCglmm imputes them from
+the model, so individuals with a composition but no trait value still
+inform the composition's parameters. Covariates, `by` and `random` work
+as before.
+
+## 2. Counts and binary traits
+
+Set `trait_family` for each trait. Their heritabilities and correlations
+are on the latent scale: the log scale for `"poisson"`, the liability
+scale for `"threshold"`.
+
+```{r sim-ng}
+dat <- simulate_trait(dat, ped, name = "infections", family = "poisson",
+                      h2 = 0.3, R2_genetic = 0.4, logratio = "neut/lymph",
+                      mean = 0.5, var = 0.5)
+dat <- simulate_trait(dat, ped, name = "diabetic", family = "threshold",
+                      h2 = 0.4, R2_genetic = 0.4, logratio = "mono/eos",
+                      prevalence = 0.2)
+table(dat$diabetic)
+```
+
+```{r fit-ng}
+fit_ng <- fit_comp_animal(dat, parts, ped,
+                          traits = c("infections", "diabetic"),
+                          trait_family = c("poisson", "threshold"),
+                          nitt = 43000, burnin = 3000, thin = 40)
+```
+
+### On the observed scale
+
+With the QGglmm package installed, `observed = TRUE` adds, for each
+Poisson and binary threshold trait, its heritability on the scale it was
+measured on (counts, or 0/1) and its expected count or prevalence
+(de Villemereuil et al. 2016):
+
+```{r observed}
+s_ng <- compQG(fit_ng, seed = 1, observed = TRUE, prop_method = "delta")
+s_ng[grepl("_trait\\[(infections|diabetic)\\]|R2_genetic", s_ng$parameter), ]
+```
+
+* `h2_trait[x]`: latent-scale heritability;
+* `h2_obs_trait[x]`: observed-scale heritability, usually lower;
+* `mean_obs_trait[x]`: expected count, or prevalence.
+
+Genetic correlations are not repeated: with these links, the
+observed-scale genetic covariances of a trait are its latent ones times
+one factor, so every `rG_*_trait` value holds on both scales. Ordered
+threshold traits with more than two categories are skipped with a
+message.
+
+### Things to know about threshold traits
+
+* The residual variance of a threshold trait cannot be estimated, so it
+  is fixed at 1. MCMCglmm can only fix the last block of a residual
+  matrix, so threshold traits are placed after all others in the model.
+  Threshold traits have zero residual covariance with each other.
+* `threshold_prior = "probit"` (the default) gives their means a weakly
+  informative normal prior, which stops them drifting on the probit
+  scale, and keeps their working-parameter variance at 1. Use
+  `threshold_prior = "same"` as a sensitivity check.
+* Binary traits carry little information per record. Check their
+  summaries with `comp_prior_check()` and run long chains; they mix more
+  slowly than Gaussian traits.
+
+## 3. Choosing what to report
+
+| Question | Row |
+| --- | --- |
+| Does the trait share genetics with the composition at all? | `R2_genetic` |
+| Which balances carry the shared genetics? | `rG_logratio_trait`, plus your own `logratios` |
+| How does the trait relate to each percentage as measured? | `rG_prop_trait` (closure-shaped) |
+| How heritable is the trait itself? | `h2_trait`, and `h2_obs_trait` for counts and binary traits |
+
+## References
+
+* de Villemereuil P, Schielzeth H, Nakagawa S, Morrissey M (2016). General
+  methods for evolutionary quantitative genetic inference from
+  generalized mixed models. *Genetics* 204:1281-1294.
+  [doi:10.1534/genetics.115.186536](https://doi.org/10.1534/genetics.115.186536)
+* Hadfield JD (2010). MCMC methods for multi-response generalized linear
+  mixed models: the MCMCglmm R package. *Journal of Statistical Software*
+  33(2):1-22.
+  [doi:10.18637/jss.v033.i02](https://doi.org/10.18637/jss.v033.i02)

@@ -1,0 +1,211 @@
+---
+title: "Priors and convergence"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Priors and convergence}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from priors-convergence.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`compQG` fits its models by Markov chain Monte Carlo (MCMC) in MCMCglmm.
+Two things then need checking before any result is reported: that the
+chain has converged and sampled enough, and that the prior is not doing
+the work the data should do. This article covers both, and ends with a
+checklist for the methods section of a paper.
+
+```{r setup}
+library(compQG)
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
+truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                     h2 = 0.3, structure = "pleio")
+dat <- simulate_comp(ped, truth)
+parts <- c("neut", "lymph", "mono", "eos")
+```
+
+## 1. The priors
+
+Every covariance matrix in the model (genetic, residual, and any extra
+random effect) gets a prior. `fit_comp_animal(prior = )` offers three. All
+use the same isotropic scale, half the average variance of the ilr
+coordinates, so none of them favours one basis or one log-ratio over
+another.
+
+| `prior` | Random-effect matrices | Residual matrix | Implied prior on a log-ratio h2 |
+| --- | --- | --- | --- |
+| `"px"` (default) | parameter-expanded, `alpha.V = 1`, `nu = d + 1` | inverse-Wishart, `nu = d + 1` | close to flat between 0 and 1 |
+| `"iw"` | inverse-Wishart, `nu = d` | inverse-Wishart, `nu = d` | U-shaped: extra mass near 0 and 1 |
+| `"px_wide"` | parameter-expanded, `alpha.V = 1000`, `nu = d` | inverse-Wishart, `nu = d` | most mass near 1; kept only to compare with earlier results |
+
+Here `d` is the size of the matrix. Parameter expansion (Gelman 2006)
+gives a prior on standard deviations with a heavy tail and no spike at
+zero, which mixes better and does not pull small variances up. The
+inverse-Wishart prior is the classical choice, but with few degrees of
+freedom it pushes heritabilities toward the ends of their range.
+
+The prior used is stored in `fit$prior` (the list passed to MCMCglmm) and
+`fit$prior_spec`, so it can be reported exactly.
+
+```{r fit}
+fit <- fit_comp_animal(dat, parts, ped,
+                       nitt = 23000, burnin = 3000, thin = 20)
+str(fit$prior, max.level = 2)
+```
+
+Threshold outside traits get extra care by default
+(`threshold_prior = "probit"`): their means get a weakly informative
+normal prior instead of a flat one, and their rows of a parameter-expanded
+prior keep a working variance of 1. See `vignette("outside-traits")`.
+
+## 2. Prior against posterior: comp_prior_check()
+
+`comp_prior_check()` draws variance components from the prior, computes
+every summary from those draws exactly as `compQG()` does from the
+posterior, and puts prior and posterior side by side. No refit is needed.
+Summaries whose posterior interval is more than half as wide as their
+prior interval are flagged: the data say little about them.
+
+```{r prior-check}
+pc <- comp_prior_check(fit, n_draws = 500, seed = 1)
+pc
+```
+
+```{r prior-check-plot, fig.width = 7, fig.height = 5}
+plot(pc, parameters = "^h2_(min|max|logratio|prop)")
+```
+
+`parameters` is a regular expression choosing the panels. Grey is the
+prior and orange the posterior. With 1,600 animals and a
+heritability around 0.3, every summary here is well informed. The ones
+most often flagged in real data are maternal shares, cross-sex genetic
+correlations, threshold traits and the higher-order terms of random
+regressions: report those with their prior.
+
+## 3. Sensitivity to the prior: comp_prior_sensitivity()
+
+A summary can be well informed and still move with the prior.
+`comp_prior_sensitivity()` refits the model with another prior (`"iw"`
+if you used `"px"`, and the reverse) and compares every summary. Those
+whose estimate moves by more than a quarter of the credible interval
+width are flagged:
+
+```{r sensitivity}
+ps <- comp_prior_sensitivity(fit, seed = 1)
+ps
+```
+
+`ps$table` holds every summary under both priors. Pass a different prior
+with `prior =` and any other argument for the refit through `...`. The
+refit takes as long as the original fit.
+
+## 4. Convergence of one chain: comp_diagnostics()
+
+`comp_diagnostics()` runs the usual single-chain checks and puts a verdict
+first:
+
+* the smallest effective sample size (ESS) of any fixed effect or
+  variance component, against `ess_min = 400`;
+* the largest lag-1 autocorrelation between kept draws, against
+  `autocorr_max = 0.1`;
+* any variance component that fails the Heidelberger-Welch
+  stationarity test.
+
+```{r diagnostics}
+d <- comp_diagnostics(fit)
+d
+```
+
+`comp_diagnostics(fit, file = "out/model1")` also writes the report to
+`out/model1_diagnostics.txt` and trace and density plots to
+`out/model1_traces.pdf`. `plot(fit, type = "trace")` draws traces on
+screen.
+
+The ESS that matters most is that of the summaries you report, which
+`compQG()` shows in its `ess` column. Non-linear summaries such as
+`h2_min` and `gmax_share` usually have the lowest.
+
+## 5. Several chains: comp_gelman()
+
+One chain can look stable and still be stuck in one region.
+`comp_gelman()` runs more chains of the same model, each starting from
+variance components drawn far from the posterior (`disperse = 5` scales
+the start values up and down by up to five-fold), and computes the
+Gelman-Rubin statistic (R-hat) for every variance component and every
+summary. Values below 1.1 (`rhat_max`) mean the chains agree. Chains run
+in parallel on `cores` processes (on Windows, one after another).
+
+```{r gelman}
+g <- comp_gelman(fit, chains = 4, seed = 1)
+g
+```
+
+The chains are also pooled into one fit, `g$pooled`, which `compQG()`
+and `comp_diagnostics()` accept like any other; they add ESS across
+chains and run within-chain tests:
+
+```{r pooled}
+s_pooled <- compQG(g$pooled, seed = 1)
+s_pooled[s_pooled$parameter %in% c("h2_min", "h2_max",
+                                   "h2_logratio[neut/lymph]"), ]
+```
+
+Four chains of the length you would run anyway is a good default: it
+quadruples the draws and checks convergence at the same wall-clock cost
+on a machine with four cores.
+
+## 6. How long to run
+
+The chains in these articles are short so that they build quickly. For
+results you report:
+
+1. Start with `nitt = 103000, burnin = 3000, thin = 100`, giving 1,000
+   kept draws. Time a short run first: run time grows linearly with
+   `nitt`, roughly linearly with the number of records, and with the cube
+   of the number of ilr coordinates plus outside traits.
+2. Check that every summary you report has ESS of at least 400, the
+   lag-1 autocorrelation is below 0.1, and R-hat across four chains is
+   below 1.1. If not, double `nitt` and `thin` and try again.
+3. Burn-in of a few thousand iterations is usually ample for these
+   models; the trace plots show whether the start is still visible.
+4. Slow mixers: outside threshold traits, maternal effects,
+   `by` models and random regressions of degree 2 or more need longer
+   chains, often 5 to 10 times longer.
+
+In an interactive session `fit_comp_animal()` shows a progress bar with
+an estimated time remaining, and the chain runs in a background R
+process. On a cluster, run independent chains as separate jobs with
+different seeds and combine them with `comp_gelman()`, or run
+`comp_gelman()` itself with `cores` set to the cores you requested.
+
+## 7. What to report
+
+The methods should give the parts and basis, the covariates and random
+effects, how zeros were replaced, the prior (`"px"`: `alpha.V = 1`,
+`nu = d + 1`, scale half the mean ilr variance) and the outcome of
+`comp_prior_sensitivity()`, the chain settings with the number of chains,
+the largest R-hat and the smallest ESS among reported summaries, and
+whether heritabilities are conditional on the fixed effects. Results
+should state their scale (log-ratio or proportion) and be given as
+posterior medians with 95% HPD intervals. Summaries flagged by
+`comp_prior_check()` are best reported with their prior intervals. Cite
+the package and MCMCglmm (`citation("compQG")`, `citation("MCMCglmm")`).
+
+## References
+
+* Gelman A (2006). Prior distributions for variance parameters in
+  hierarchical models. *Bayesian Analysis* 1:515-534.
+  [doi:10.1214/06-BA117A](https://doi.org/10.1214/06-BA117A)
+* Gelman A, Rubin DB (1992). Inference from iterative simulation using
+  multiple sequences. *Statistical Science* 7:457-472.
+  [doi:10.1214/ss/1177011136](https://doi.org/10.1214/ss/1177011136)
+* Hadfield JD (2010). MCMC methods for multi-response generalized linear
+  mixed models: the MCMCglmm R package. *Journal of Statistical Software*
+  33(2):1-22.
+  [doi:10.18637/jss.v033.i02](https://doi.org/10.18637/jss.v033.i02)

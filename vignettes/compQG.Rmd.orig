@@ -1,0 +1,140 @@
+---
+title: "Get started with compQG"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with compQG}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from compQG.Rmd.orig by
+     dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`compQG` estimates heritabilities and genetic correlations of
+compositional traits: parts of a whole, such as white blood cell
+proportions, milk composition or microbiome relative abundances. It maps
+the parts to isometric log-ratio (ilr) coordinates, fits a multivariate
+animal model to them with MCMCglmm, and reports the results on two scales
+that do not depend on how the coordinates were chosen:
+
+* log-ratios between parts, such as the heritability of
+  log(neutrophils / lymphocytes);
+* proportions, such as the heritability of the neutrophil share
+  itself.
+
+This article runs a complete analysis in five steps. The other articles go
+deeper; they are listed at the end.
+
+## Install
+
+```{r install, eval = FALSE}
+# install.packages("remotes")
+remotes::install_github("alexis-catherine/compQG")
+```
+
+```{r setup}
+library(compQG)
+```
+
+## 1. Data
+
+The data are one row per record, with an id column and one column per
+part (proportions, percentages or counts; each row is rescaled to sum to
+one), and a pedigree of id, dam and sire, with unknown parents as `NA` or
+`0`.
+
+Here we simulate both, with known true values. `comp_params()` sets the
+genetic parameters of a four-part composition in which eosinophils are
+rare (5% of the total).
+
+```{r simulate}
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
+truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                     h2 = 0.3, structure = "pleio")
+dat <- simulate_comp(ped, truth)
+head(dat)
+head(ped)
+```
+
+## 2. Fit
+
+`fit_comp_animal()` takes the data, the names of the part columns and the
+pedigree. It builds the multivariate MCMCglmm model for you.
+
+```{r fit}
+parts <- c("neut", "lymph", "mono", "eos")
+fit <- fit_comp_animal(dat, parts = parts, pedigree = ped,
+                       nitt = 43000, burnin = 3000, thin = 40)
+fit
+```
+
+This chain keeps 1,000 draws and took about two minutes on a laptop. For results you
+report, run longer, for example `nitt = 203000, burnin = 3000,
+thin = 200`, and see `vignette("priors-convergence")`.
+
+## 3. Check convergence
+
+`comp_diagnostics()` runs the usual checks. Its verdict comes first;
+printing the whole object also shows every effective sample size,
+autocorrelation and Heidelberger-Welch test.
+
+```{r diagnostics}
+d <- comp_diagnostics(fit)
+d$verdict
+```
+
+Here the autocorrelation between kept draws is above 0.1 for one genetic
+covariance, so a run for publication would thin more.
+
+## 4. Results
+
+`compQG()` gives every summary with its posterior median, 95% credible
+interval and effective sample size, grouped into labelled sections:
+
+```{r results}
+s <- compQG(fit, seed = 1)
+s
+```
+
+The most used rows are:
+
+* `h2_logratio[a/b]`: heritability of log(a / b).
+* `h2_prop[part]`: heritability of that part's proportion.
+* `rG_prop[a/b]`: genetic correlation between two proportions. Part of it
+  is forced by the unit sum; see `vignette("reading-output")`.
+* `h2_min`, `h2_max`: the least and most heritable log-contrast.
+
+Because the data are simulated, we can compare with the truth:
+
+```{r truth}
+round(comp_to_proportion(truth$mu, truth$VA, truth$VR, truth$basis)$h2, 2)
+```
+
+## 5. Plot
+
+```{r plot, fig.width = 7, fig.height = 6}
+plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
+```
+
+`summary(fit)` shows MCMCglmm's own summary of the model on the ilr
+coordinate scale (the "traits" `z1`, `z2`, `z3`); use it to check the
+fit, and `compQG()` for results about the parts.
+
+## Where next
+
+| Article | Read it when you want to |
+| --- | --- |
+| `vignette("compositional-primer")` | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
+| `vignette("reading-output")` | interpret every row of `compQG()`, the two scales, and the closure-free genetic correlations |
+| `vignette("custom-bases")` | choose your own balances and report their heritabilities |
+| `vignette("priors-convergence")` | choose a prior, check convergence and decide how long to run |
+| `vignette("model-extensions")` | add covariates, random effects, sexes and maternal effects |
+| `vignette("repeated-measures")` | analyse repeated records: repeatability, and random regression on age |
+| `vignette("outside-traits")` | relate the composition to another trait, including counts and binary traits |
+| `vignette("case-study")` | follow a realistic analysis of milk composition from start to finish |
+| `vignette("troubleshooting")` | fix an error or a warning |

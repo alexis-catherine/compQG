@@ -68,3 +68,10 @@ dat <- simulate_trait(dat, ped, name = "bmi", mean = 25, var = 9,
                       logratio = "p1/p2")
 attr(dat, "trait_truth")
 }
+\seealso{
+Other simulation:
+\code{\link{comp_params}()},
+\code{\link{simulate_comp}()},
+\code{\link{simulate_pedigree}()}
+}
+\concept{simulation}
