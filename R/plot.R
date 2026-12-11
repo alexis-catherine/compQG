@@ -374,3 +374,36 @@ plot_age <- function(df, lrs, ages, counts, cols, ...) {
                      cex = 0.85, xpd = NA)
   }
 }
+
+#' Plot a compositional animal model
+#'
+#' Summarises the fit with [compQG()] and plots the result with
+#' [plot.compQG_summary()], or draws MCMC traces with `type = "trace"`.
+#' To make several plots from one fit, call `s <- compQG(fit)` once and
+#' plot `s`: each `plot(fit)` call recomputes the summaries.
+#'
+#' @param x A `comp_animal` fit from [fit_comp_animal()].
+#' @param type `"forest"`, `"gmax"`, `"partition"`, `"age"`, or `"trace"`
+#'   for trace and density plots of the variance components (`VCV`) and
+#'   fixed effects (`Sol`). Default: `"age"` for a random regression
+#'   model, otherwise `"forest"`.
+#' @param sections,parameters,cols Passed to [plot.compQG_summary()].
+#' @param ... Passed to [compQG()], for example `seed`, `ages`,
+#'   `prop_method` or `observed`.
+#' @return For summary plots, the [compQG()] summary, invisibly, so it can
+#'   be reused; for `"trace"`, `x`, invisibly.
+#' @export
+plot.comp_animal <- function(x, type = NULL, sections = NULL,
+                             parameters = NULL, cols = NULL, ...) {
+  if (is.null(type)) type <- if (is.null(x$age)) "forest" else "age"
+  type <- match.arg(type, c("forest", "gmax", "partition", "age", "trace"))
+  if (type == "trace") {
+    plot(x$model$VCV)
+    plot(x$model$Sol)
+    return(invisible(x))
+  }
+  s <- compQG(x, ...)
+  plot(s, type = type, sections = sections, parameters = parameters,
+       cols = cols)
+  invisible(s)
+}

@@ -305,6 +305,10 @@ plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
 plot(s, type = "gmax")
 ```
 
+`plot(fit)` works too: it runs `compQG()` first (pass its arguments,
+such as `seed`, through `plot()`), and `plot(fit, type = "trace")` draws
+MCMC traces. For several plots, compute `s` once and plot that.
+
 For your own tables and ggplot2 figures, `generics::tidy(fit)` (or
 `broom::tidy(fit)`) returns one row per summary with `term`, `estimate`,
 `conf.low`, `conf.high`, `ess`, `section` and, in a `by` model, `group`.

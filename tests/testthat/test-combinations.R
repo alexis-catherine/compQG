@@ -329,3 +329,19 @@ test_that("partition plot for a model without groups", {
   expect_gt(file.size(f), 1000)
   expect_error(plot(s, type = "age"), "random regression")
 })
+
+test_that("plot() works on a fit", {
+  skip_on_cran()
+  d <- small_data(42)
+  fit <- fit_comp_animal(d$dat, c("a", "b", "c"), d$ped,
+                         nitt = 400, burnin = 100, thin = 5, progress = FALSE)
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f)
+  s <- plot(fit, seed = 1, n_mc = 20)
+  plot(fit, type = "gmax", prop_method = "delta")
+  plot(fit, type = "partition", prop_method = "delta")
+  expect_invisible(plot(fit, type = "trace"))
+  grDevices::dev.off()
+  expect_s3_class(s, "compQG_summary")
+  expect_gt(file.size(f), 1000)
+})
