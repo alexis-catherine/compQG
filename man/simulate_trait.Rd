@@ -70,8 +70,8 @@ attr(dat, "trait_truth")
 }
 \seealso{
 Other simulation:
-\code{\link{comp_params}()},
-\code{\link{simulate_comp}()},
-\code{\link{simulate_pedigree}()}
+\code{\link[=comp_params]{comp_params()}},
+\code{\link[=simulate_comp]{simulate_comp()}},
+\code{\link[=simulate_pedigree]{simulate_pedigree()}}
 }
 \concept{simulation}

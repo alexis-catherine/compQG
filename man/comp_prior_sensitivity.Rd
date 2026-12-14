@@ -43,9 +43,9 @@ comp_prior_sensitivity(fit, n_mc = 200)
 \code{vignette("priors-convergence")}.
 
 Other convergence and prior checks:
-\code{\link{comp_diagnostics}()},
-\code{\link{comp_gelman}()},
-\code{\link{comp_prior_check}()},
-\code{\link{plot.comp_prior_check}()}
+\code{\link[=comp_diagnostics]{comp_diagnostics()}},
+\code{\link[=comp_gelman]{comp_gelman()}},
+\code{\link[=comp_prior_check]{comp_prior_check()}},
+\code{\link[=plot.comp_prior_check]{plot.comp_prior_check()}}
 }
 \concept{convergence and prior checks}

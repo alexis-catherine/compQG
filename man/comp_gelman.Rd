@@ -69,9 +69,9 @@ multiple sequences. Statistical Science 7:457-472.
 \code{vignette("priors-convergence")}.
 
 Other convergence and prior checks:
-\code{\link{comp_diagnostics}()},
-\code{\link{comp_prior_check}()},
-\code{\link{comp_prior_sensitivity}()},
-\code{\link{plot.comp_prior_check}()}
+\code{\link[=comp_diagnostics]{comp_diagnostics()}},
+\code{\link[=comp_prior_check]{comp_prior_check()}},
+\code{\link[=comp_prior_sensitivity]{comp_prior_sensitivity()}},
+\code{\link[=plot.comp_prior_check]{plot.comp_prior_check()}}
 }
 \concept{convergence and prior checks}

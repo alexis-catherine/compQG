@@ -87,10 +87,10 @@ compQG(fit, seed = 1, prop_method = "delta",
 \code{vignette("reading-output")}, which explains every row.
 
 Other results:
-\code{\link{comp_posterior}()},
-\code{\link{plot.compQG_summary}()},
-\code{\link{plot.comp_animal}()},
-\code{\link{summary.comp_animal}()},
-\code{\link{tidy.comp_animal}()}
+\code{\link[=comp_posterior]{comp_posterior()}},
+\code{\link[=plot.compQG_summary]{plot.compQG_summary()}},
+\code{\link[=plot.comp_animal]{plot.comp_animal()}},
+\code{\link[=summary.comp_animal]{summary.comp_animal()}},
+\code{\link[=tidy.comp_animal]{tidy.comp_animal()}}
 }
 \concept{results}

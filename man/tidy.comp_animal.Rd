@@ -30,10 +30,10 @@ median), \code{conf.low}, \code{conf.high} (highest posterior density interval),
 }
 \seealso{
 Other results:
-\code{\link{compQG}()},
-\code{\link{comp_posterior}()},
-\code{\link{plot.compQG_summary}()},
-\code{\link{plot.comp_animal}()},
-\code{\link{summary.comp_animal}()}
+\code{\link[=compQG]{compQG()}},
+\code{\link[=comp_posterior]{comp_posterior()}},
+\code{\link[=plot.compQG_summary]{plot.compQG_summary()}},
+\code{\link[=plot.comp_animal]{plot.comp_animal()}},
+\code{\link[=summary.comp_animal]{summary.comp_animal()}}
 }
 \concept{results}

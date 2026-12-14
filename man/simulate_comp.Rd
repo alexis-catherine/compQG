@@ -119,8 +119,8 @@ head(attr(long, "truth"))
 \code{vignette("repeated-measures")} and \code{vignette("model-extensions")} for simulated designs.
 
 Other simulation:
-\code{\link{comp_params}()},
-\code{\link{simulate_pedigree}()},
-\code{\link{simulate_trait}()}
+\code{\link[=comp_params]{comp_params()}},
+\code{\link[=simulate_pedigree]{simulate_pedigree()}},
+\code{\link[=simulate_trait]{simulate_trait()}}
 }
 \concept{simulation}

@@ -38,9 +38,9 @@ comp_ilr_inv(Z)
 \code{vignette("compositional-primer")}.
 
 Other composition tools:
-\code{\link{comp_ilr_basis}()},
-\code{\link{comp_replace_zeros}()},
-\code{\link{comp_sbp_basis}()},
-\code{\link{comp_to_proportion}()}
+\code{\link[=comp_ilr_basis]{comp_ilr_basis()}},
+\code{\link[=comp_replace_zeros]{comp_replace_zeros()}},
+\code{\link[=comp_sbp_basis]{comp_sbp_basis()}},
+\code{\link[=comp_to_proportion]{comp_to_proportion()}}
 }
 \concept{composition tools}

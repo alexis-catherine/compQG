@@ -25,9 +25,9 @@ summary.
 }
 \seealso{
 Other convergence and prior checks:
-\code{\link{comp_diagnostics}()},
-\code{\link{comp_gelman}()},
-\code{\link{comp_prior_check}()},
-\code{\link{comp_prior_sensitivity}()}
+\code{\link[=comp_diagnostics]{comp_diagnostics()}},
+\code{\link[=comp_gelman]{comp_gelman()}},
+\code{\link[=comp_prior_check]{comp_prior_check()}},
+\code{\link[=comp_prior_sensitivity]{comp_prior_sensitivity()}}
 }
 \concept{convergence and prior checks}

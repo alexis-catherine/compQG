@@ -96,10 +96,10 @@ Ecology and Evolution 4:133-142. \doi{10.1111/j.2041-210x.2012.00261.x}
 \code{vignette("reading-output")}, which explains every summary.
 
 Other results:
-\code{\link{compQG}()},
-\code{\link{plot.compQG_summary}()},
-\code{\link{plot.comp_animal}()},
-\code{\link{summary.comp_animal}()},
-\code{\link{tidy.comp_animal}()}
+\code{\link[=compQG]{compQG()}},
+\code{\link[=plot.compQG_summary]{plot.compQG_summary()}},
+\code{\link[=plot.comp_animal]{plot.comp_animal()}},
+\code{\link[=summary.comp_animal]{summary.comp_animal()}},
+\code{\link[=tidy.comp_animal]{tidy.comp_animal()}}
 }
 \concept{results}

@@ -46,9 +46,9 @@ attr(basis, "contrasts")
 \code{vignette("custom-bases")}.
 
 Other composition tools:
-\code{\link{comp_ilr}()},
-\code{\link{comp_ilr_basis}()},
-\code{\link{comp_replace_zeros}()},
-\code{\link{comp_to_proportion}()}
+\code{\link[=comp_ilr]{comp_ilr()}},
+\code{\link[=comp_ilr_basis]{comp_ilr_basis()}},
+\code{\link[=comp_replace_zeros]{comp_replace_zeros()}},
+\code{\link[=comp_to_proportion]{comp_to_proportion()}}
 }
 \concept{composition tools}

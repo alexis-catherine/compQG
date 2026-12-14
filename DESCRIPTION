@@ -2,7 +2,7 @@ Package: compQG
 Title: Quantitative Genetics of Compositional Traits
 Version: 0.0.0.9000
 Authors@R:
-    person("Alexis", "Garretson", email = "you@example.org",
+    person("Alexis", "Garretson", email = "alexis.garretson@genetics.utah.edu",
            role = c("aut", "cre"))
 Description: Fits multivariate animal models to compositional traits
     (parts of a whole, such as proportions, percentages or counts, which are
@@ -49,4 +49,3 @@ URL: https://github.com/alexis-catherine/compQG,
     https://alexis-catherine.github.io/compQG/
 BugReports: https://github.com/alexis-catherine/compQG/issues
 Config/roxygen2/version: 8.1.2
-RoxygenNote: 7.3.1

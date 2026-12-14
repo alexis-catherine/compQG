@@ -31,8 +31,8 @@ head(ped)
 }
 \seealso{
 Other simulation:
-\code{\link{comp_params}()},
-\code{\link{simulate_comp}()},
-\code{\link{simulate_trait}()}
+\code{\link[=comp_params]{comp_params()}},
+\code{\link[=simulate_comp]{simulate_comp()}},
+\code{\link[=simulate_trait]{simulate_trait()}}
 }
 \concept{simulation}

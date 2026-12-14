@@ -31,7 +31,7 @@ they were overstates the evidence and inflates the heritability.
    genetic correlation between ages can be below one.
 
 
-```r
+``` r
 library(compQG)
 set.seed(1)
 ped <- simulate_pedigree(n_gen = 2, n_per_gen = 400, n_sires = 40)
@@ -49,7 +49,7 @@ records, and a permanent-environment covariance (`VPE`) half the size of
 the within-individual residual (`params$VR`):
 
 
-```r
+``` r
 dat <- simulate_comp(ped, tp, n_records = 3, VPE = 0.5 * tp$VR)
 head(dat)
 #>   animal record      neut      lymph       mono        eos
@@ -60,8 +60,8 @@ head(dat)
 #> 5   g0_5      1 0.3327095 0.35273096 0.30022318 0.01433632
 #> 6   g0_6      1 0.2758752 0.45958826 0.20403217 0.06050440
 table(table(dat$animal))
-#>
-#>    3
+#> 
+#>    3 
 #> 1200
 ```
 
@@ -80,9 +80,376 @@ that is not additive genetic: non-additive genetic effects, early
 environment, lasting condition.
 
 
-```r
+``` r
 fit_rep <- fit_comp_animal(dat, parts, ped, repeated = TRUE,
                            nitt = 23000, burnin = 3000, thin = 20)
+#> 
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000
+#> iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■■ 1000/23000 iterations | ETA 1m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000
+#> iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000
+#> iterations | ETA 2m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■
+#> 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations |
+#> ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■
+#> 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations |
+#> ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■
+#> 8000/23000 iterations | ETA 50s
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations |
+#> ETA 46s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 46s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA
+#> 48s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 50s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 42s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 43s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA
+#> 44s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 44s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 45s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA
+#> 46s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 46s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 39s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations |
+#> ETA 40s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 40s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 41s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations
+#> | ETA 41s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 42s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 42s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000
+#> iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■
+#> 12000/23000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 38s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 38s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 39s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 32s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA
+#> 33s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 33s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000
+#> iterations | ETA 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■
+#> 14000/23000 iterations | ETA 29s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 31s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations |
+#> ETA 31s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■
+#> 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 28s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000
+#> iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000
+#> iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000
+#> iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 16s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 16s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000
+#> iterations | ETA 16s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA
+#> 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 14s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA
+#> 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 21000/23000 iterations | ETA 6s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 6s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA
+#> 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations |
+#> ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22999/23000 iterations | ETA 0s
+
+
 fit_rep
 #> Compositional animal model (ilr scale, MCMCglmm)
 #>   Parts (4): neut, lymph, mono, eos
@@ -93,12 +460,12 @@ s_rep <- compQG(fit_rep, seed = 1)
 s_rep
 #> Compositional animal model: posterior median and 95% HPD interval
 #> Heritabilities are conditional on the fixed effects.
-#>
+#> 
 #> Range of h2 over all log-contrasts
 #>  parameter estimate  lower upper ess
 #>     h2_min    0.103 0.0519 0.155 331
 #>     h2_max    0.329 0.2372 0.421 486
-#>
+#> 
 #> Leading genetic axis: share of genetic variance, clr loadings
 #>    parameter estimate  lower upper ess
 #>   gmax_share    0.465  0.386 0.566 422
@@ -106,7 +473,7 @@ s_rep
 #>  gmax[lymph]   -0.131 -0.865 0.681 623
 #>   gmax[mono]    0.723  0.148 0.866 401
 #>    gmax[eos]   -0.185 -0.731 0.435 713
-#>
+#> 
 #> Heritability of log-ratios
 #>                parameter estimate  lower upper ess
 #>  h2_logratio[neut/lymph]    0.283 0.1899 0.398 347
@@ -115,7 +482,20 @@ s_rep
 #>  h2_logratio[lymph/mono]    0.218 0.1319 0.308 420
 #>   h2_logratio[lymph/eos]    0.154 0.0972 0.221 503
 #>    h2_logratio[mono/eos]    0.149 0.0795 0.216 641
-#>
+#> 
+#> Evolvability: V_A of log-ratios (mean-standardised) and CV_A (%) of proportions
+#>                parameter estimate  lower  upper ess
+#>  VA_logratio[neut/lymph]    0.246  0.148  0.350 327
+#>   VA_logratio[neut/mono]    0.307  0.200  0.417 470
+#>    VA_logratio[neut/eos]    0.190  0.111  0.308 312
+#>  VA_logratio[lymph/mono]    0.291  0.168  0.422 422
+#>   VA_logratio[lymph/eos]    0.251  0.153  0.366 504
+#>    VA_logratio[mono/eos]    0.266  0.142  0.401 648
+#>           CVA_prop[neut]   20.465 16.626 24.350 502
+#>          CVA_prop[lymph]   26.469 20.197 31.714 372
+#>           CVA_prop[mono]   34.675 28.285 41.120 409
+#>            CVA_prop[eos]   31.782 22.826 38.898 289
+#> 
 #> Variance shares of other random effects
 #>                            parameter estimate lower upper ess
 #>  prop_permanent_logratio[neut/lymph]    0.266 0.179 0.354 335
@@ -124,14 +504,14 @@ s_rep
 #>  prop_permanent_logratio[lymph/mono]    0.256 0.183 0.342 467
 #>   prop_permanent_logratio[lymph/eos]    0.276 0.216 0.340 534
 #>    prop_permanent_logratio[mono/eos]    0.237 0.175 0.303 672
-#>
+#> 
 #> Heritability of proportions
 #>       parameter estimate  lower upper ess
-#>   h2_prop[neut]   0.2876 0.1852 0.380 482
-#>  h2_prop[lymph]   0.2369 0.1416 0.329 375
-#>   h2_prop[mono]   0.2073 0.1399 0.283 412
-#>    h2_prop[eos]   0.0839 0.0432 0.123 304
-#>
+#>   h2_prop[neut]   0.2876 0.1936 0.389 480
+#>  h2_prop[lymph]   0.2365 0.1416 0.328 375
+#>   h2_prop[mono]   0.2075 0.1399 0.282 412
+#>    h2_prop[eos]   0.0839 0.0432 0.125 304
+#> 
 #> Repeatability
 #>                 parameter estimate lower upper  ess
 #>  rep_logratio[neut/lymph]    0.551 0.514 0.583  791
@@ -140,20 +520,20 @@ s_rep
 #>  rep_logratio[lymph/mono]    0.476 0.439 0.510  773
 #>   rep_logratio[lymph/eos]    0.431 0.399 0.468 1000
 #>    rep_logratio[mono/eos]    0.387 0.348 0.426 1000
-#>            rep_prop[neut]    0.517 0.477 0.555  870
-#>           rep_prop[lymph]    0.495 0.460 0.534  809
-#>            rep_prop[mono]    0.406 0.368 0.441  879
-#>             rep_prop[eos]    0.277 0.246 0.310 1000
-#>
+#>            rep_prop[neut]    0.517 0.479 0.556  870
+#>           rep_prop[lymph]    0.495 0.457 0.532  808
+#>            rep_prop[mono]    0.407 0.368 0.442  884
+#>             rep_prop[eos]    0.277 0.248 0.309 1000
+#> 
 #> Genetic correlations of proportions (shaped by the unit sum)
 #>            parameter estimate  lower   upper ess
-#>  rG_prop[neut/lymph]  -0.7178 -0.841 -0.5630 343
-#>   rG_prop[neut/mono]  -0.5331 -0.723 -0.3208 315
-#>    rG_prop[neut/eos]  -0.1159 -0.433  0.1797 335
-#>  rG_prop[lymph/mono]  -0.1687 -0.460  0.0858 425
-#>   rG_prop[lymph/eos]  -0.1734 -0.489  0.1595 324
-#>    rG_prop[mono/eos]   0.0446 -0.258  0.3943 582
-#>
+#>  rG_prop[neut/lymph]  -0.7178 -0.841 -0.5630 344
+#>   rG_prop[neut/mono]  -0.5331 -0.723 -0.3221 315
+#>    rG_prop[neut/eos]  -0.1156 -0.433  0.1797 335
+#>  rG_prop[lymph/mono]  -0.1694 -0.459  0.0854 426
+#>   rG_prop[lymph/eos]  -0.1731 -0.487  0.1616 325
+#>    rG_prop[mono/eos]   0.0452 -0.285  0.3665 582
+#> 
 #> Monte Carlo seed: 1
 #> Some effective sample sizes are below 400.
 ```
@@ -186,18 +566,18 @@ records and are not counted.
 measured on and is always at least `h2_prop[part]`.
 
 
-```r
+``` r
 s_rep[grepl("^rep_|^h2_prop", s_rep$parameter), ]
 #> Compositional animal model: posterior median and 95% HPD interval
 #> Heritabilities are conditional on the fixed effects.
-#>
+#> 
 #> Heritability of proportions
 #>       parameter estimate  lower upper ess
-#>   h2_prop[neut]   0.2876 0.1852 0.380 482
-#>  h2_prop[lymph]   0.2369 0.1416 0.329 375
-#>   h2_prop[mono]   0.2073 0.1399 0.283 412
-#>    h2_prop[eos]   0.0839 0.0432 0.123 304
-#>
+#>   h2_prop[neut]   0.2876 0.1936 0.389 480
+#>  h2_prop[lymph]   0.2365 0.1416 0.328 375
+#>   h2_prop[mono]   0.2075 0.1399 0.282 412
+#>    h2_prop[eos]   0.0839 0.0432 0.125 304
+#> 
 #> Repeatability
 #>                 parameter estimate lower upper  ess
 #>  rep_logratio[neut/lymph]    0.551 0.514 0.583  791
@@ -206,11 +586,11 @@ s_rep[grepl("^rep_|^h2_prop", s_rep$parameter), ]
 #>  rep_logratio[lymph/mono]    0.476 0.439 0.510  773
 #>   rep_logratio[lymph/eos]    0.431 0.399 0.468 1000
 #>    rep_logratio[mono/eos]    0.387 0.348 0.426 1000
-#>            rep_prop[neut]    0.517 0.477 0.555  870
-#>           rep_prop[lymph]    0.495 0.460 0.534  809
-#>            rep_prop[mono]    0.406 0.368 0.441  879
-#>             rep_prop[eos]    0.277 0.246 0.310 1000
-#>
+#>            rep_prop[neut]    0.517 0.479 0.556  870
+#>           rep_prop[lymph]    0.495 0.457 0.532  808
+#>            rep_prop[mono]    0.407 0.368 0.442  884
+#>             rep_prop[eos]    0.277 0.248 0.309 1000
+#> 
 #> Monte Carlo seed: 1
 #> Some effective sample sizes are below 400.
 ```
@@ -221,7 +601,7 @@ To get the repeatability of each balance of a partition you chose, fit in
 that basis and ask for coordinates (see `vignette("custom-bases")`):
 
 
-```r
+``` r
 partition <- cbind(
   myeloid_vs_lymphoid = c(neut = 1, lymph = -1, mono = 1, eos = 1),
   neut_vs_mono_eos    = c(1, 0, -1, -1),
@@ -230,24 +610,389 @@ rownames(partition) <- parts
 fit_rep_sbp <- fit_comp_animal(dat, parts, ped, repeated = TRUE,
                                basis = comp_sbp_basis(partition),
                                nitt = 23000, burnin = 3000, thin = 20)
+#> 
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■ 0/23000
+#> iterations | ETA ?
+
+Sampling ■ 0/23000 iterations | ETA ?
+
+Sampling ■■ 1000/23000 iterations | ETA 1m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000
+#> iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000 iterations | ETA 2m
+
+Sampling ■■ 1000/23000
+#> iterations | ETA 3m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 1m
+
+Sampling ■■■■
+#> 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■ 2000/23000 iterations | ETA 2m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■ 3000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations |
+#> ETA 1m
+
+Sampling ■■■■■■ 4000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■
+#> 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations |
+#> ETA 1m
+
+Sampling ■■■■■■■■ 5000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■ 6000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■ 7000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■
+#> 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■ 8000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 46s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations
+#> | ETA 47s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 48s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA
+#> 49s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 50s
+
+Sampling ■■■■■■■■■■■■■ 9000/23000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA
+#> 42s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 43s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 44s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA
+#> 44s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 45s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA 46s
+
+Sampling ■■■■■■■■■■■■■■ 10000/23000 iterations | ETA
+#> 46s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 40s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 40s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations |
+#> ETA 41s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 41s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations | ETA 42s
+
+Sampling ■■■■■■■■■■■■■■■ 11000/23000 iterations
+#> | ETA 42s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000
+#> iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 38s
+
+Sampling ■■■■■■■■■■■■■■■■■
+#> 12000/23000 iterations | ETA 38s
+
+Sampling ■■■■■■■■■■■■■■■■■ 12000/23000 iterations | ETA 39s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 32s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 33s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 33s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA
+#> 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000 iterations | ETA 34s
+
+Sampling ■■■■■■■■■■■■■■■■■■ 13000/23000
+#> iterations | ETA 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 30s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 31s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations |
+#> ETA 31s
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 14000/23000 iterations | ETA 31s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■
+#> 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 26s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000 iterations | ETA 27s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 15000/23000
+#> iterations | ETA 28s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000
+#> iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■ 16000/23000 iterations | ETA 24s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 19s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000
+#> iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 20s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 17000/23000 iterations | ETA 21s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000
+#> iterations | ETA 16s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 16s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000 iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■ 18000/23000
+#> iterations | ETA 17s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 19000/23000 iterations | ETA 13s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA 14s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■ 19000/23000 iterations | ETA
+#> 14s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 20000/23000 iterations | ETA
+#> 10s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 21000/23000 iterations | ETA
+#> 7s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22000/23000 iterations | ETA 3s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 22999/23000 iterations | ETA 0s
+
+
 s_sbp <- compQG(fit_rep_sbp, seed = 1, coords = TRUE)
 s_sbp[grepl("_coord\\[", s_sbp$parameter) &
         !grepl("^rG_", s_sbp$parameter), ]
 #> Compositional animal model: posterior median and 95% HPD interval
 #> Heritabilities are conditional on the fixed effects.
-#>
+#> 
 #> Repeatability
 #>                         parameter estimate lower upper  ess
 #>  rep_coord[neut+mono+eos / lymph]    0.503 0.466 0.535  855
 #>        rep_coord[neut / mono+eos]    0.487 0.451 0.524  851
 #>             rep_coord[mono / eos]    0.387 0.349 0.423 1000
-#>
+#> 
 #> ilr coordinates (basis-dependent)
 #>                        parameter estimate  lower upper ess
 #>  h2_coord[neut+mono+eos / lymph]    0.220 0.1271 0.309 551
 #>        h2_coord[neut / mono+eos]    0.237 0.1527 0.322 507
 #>             h2_coord[mono / eos]    0.146 0.0799 0.218 548
-#>
+#> 
 #> Monte Carlo seed: 1
 ```
 
@@ -258,23 +1003,21 @@ The repeatability rows have their own section in forest plots, and
 genetic, permanent-environment and residual parts:
 
 
-```r
+``` r
 plot(s_rep, sections = c("logratio", "repeatability"))
 ```
 
 <div class="figure">
 <img src="figures/repeated-measures-rep-plot-1.png" alt="plot of chunk rep-plot" width="672" />
-<p class="caption">plot of chunk rep-plot</p>
 </div>
 
 
-```r
+``` r
 plot(s_rep, type = "partition")
 ```
 
 <div class="figure">
 <img src="figures/repeated-measures-rep-partition-1.png" alt="plot of chunk rep-partition" width="672" />
-<p class="caption">plot of chunk rep-partition</p>
 </div>
 
 ### Covariates that change between records
@@ -312,7 +1055,7 @@ age range and the genetic correlation between ages is below one. The true
 per-age values are attached to the data:
 
 
-```r
+``` r
 dat_rr <- simulate_comp(ped, tp, n_records = 4, VPE = 0.5 * tp$VR,
                         ages = c(1, 3, 5, 7), VA_slope = 0.5 * tp$VA)
 head(dat_rr)
@@ -325,21 +1068,832 @@ head(dat_rr)
 #> 6   g0_6      1   1 0.5451952 0.17943845 0.11332450 0.16204184
 truth <- attr(dat_rr, "truth")
 truth[grepl("neut/lymph", names(truth))]
-#> age=1:VA_logratio[neut/lymph] age=1:h2_logratio[neut/lymph]
-#>                     0.4520833                     0.4246575
-#> age=3:VA_logratio[neut/lymph] age=3:h2_logratio[neut/lymph]
-#>                     0.2798611                     0.3136187
-#> age=5:VA_logratio[neut/lymph] age=5:h2_logratio[neut/lymph]
-#>                     0.2798611                     0.3136187
-#> age=7:VA_logratio[neut/lymph] age=7:h2_logratio[neut/lymph]
-#>                     0.4520833                     0.4246575
+#> age=1:VA_logratio[neut/lymph] age=1:h2_logratio[neut/lymph] age=3:VA_logratio[neut/lymph] age=3:h2_logratio[neut/lymph] age=5:VA_logratio[neut/lymph] 
+#>                     0.4520833                     0.4246575                     0.2798611                     0.3136187                     0.2798611 
+#> age=5:h2_logratio[neut/lymph] age=7:VA_logratio[neut/lymph] age=7:h2_logratio[neut/lymph] 
+#>                     0.3136187                     0.4520833                     0.4246575
 ```
 
 
-```r
+``` r
 fit_rr <- fit_comp_animal(dat_rr, parts, ped, age = "age",
                           repeated = TRUE, age_order = 1,
                           nitt = 15000, burnin = 3000, thin = 12)
+#> 
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000
+#> iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA
+#> ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000
+#> iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA
+#> ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■ 0/15000 iterations | ETA ?
+
+Sampling ■■■
+#> 1000/15000 iterations | ETA 3m
+
+Sampling ■■■ 1000/15000 iterations | ETA 3m
+
+Sampling ■■■ 1000/15000 iterations | ETA 3m
+
+Sampling ■■■ 1000/15000 iterations | ETA 3m
+
+Sampling
+#> ■■■ 1000/15000 iterations | ETA 3m
+
+Sampling ■■■ 1000/15000 iterations | ETA 3m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA
+#> 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations |
+#> ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000 iterations | ETA 4m
+
+Sampling ■■■ 1000/15000
+#> iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling ■■■
+#> 1000/15000 iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling ■■■ 1000/15000 iterations | ETA 5m
+
+Sampling
+#> ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA
+#> 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000
+#> iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■
+#> 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA
+#> 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 3m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 4m
+
+Sampling ■■■■■ 2000/15000
+#> iterations | ETA 4m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 4m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 4m
+
+Sampling ■■■■■ 2000/15000 iterations | ETA 4m
+
+Sampling ■■■■■
+#> 2000/15000 iterations | ETA 4m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■
+#> 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA
+#> 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■
+#> 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA
+#> 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■
+#> 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■ 3000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations |
+#> ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling
+#> ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000
+#> iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■
+#> 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations
+#> | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling
+#> ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■ 4000/15000 iterations | ETA 3m
+
+Sampling ■■■■■■■■■■■
+#> 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000
+#> iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations |
+#> ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling
+#> ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■
+#> 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000
+#> iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations |
+#> ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■ 5000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■ 6000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA
+#> 2m
+
+Sampling ■■■■■■■■■■■■■■■ 7000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations |
+#> ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations
+#> | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■
+#> 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations | ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■■■ 8000/15000 iterations |
+#> ETA 2m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■
+#> 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■
+#> 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA
+#> 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■ 9000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000
+#> iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations
+#> | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■
+#> 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations
+#> | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■
+#> 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations
+#> | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■ 10000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■
+#> 11000/15000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA
+#> 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 47s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■
+#> 11000/15000 iterations | ETA 48s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 48s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA
+#> 48s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 48s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 48s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■
+#> 11000/15000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA
+#> 49s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 49s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■
+#> 11000/15000 iterations | ETA 50s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 50s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA
+#> 50s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■
+#> 11000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■ 11000/15000 iterations | ETA 1m
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA
+#> 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 35s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 35s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA
+#> 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 36s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 12000/15000 iterations | ETA 36s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA
+#> 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 37s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA
+#> 38s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■ 12000/15000 iterations | ETA 38s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 23s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 13000/15000 iterations | ETA 23s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA
+#> 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA
+#> 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 24s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■
+#> 13000/15000 iterations | ETA 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA
+#> 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 25s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■ 13000/15000 iterations | ETA 25s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14000/15000 iterations | ETA 12s
+
+Sampling
+#> ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14999/15000 iterations | ETA 0s
+
+Sampling ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■ 14999/15000 iterations | ETA 0s
+
+
 fit_rr
 #> Compositional animal model (ilr scale, MCMCglmm)
 #>   Parts (4): neut, lymph, mono, eos
@@ -364,48 +1918,48 @@ With `repeated = TRUE`, the repeatability rows are reported at every age
 too.
 
 
-```r
+``` r
 s_rr <- compQG(fit_rr, ages = c(1, 4, 7), seed = 1)
 s_rr[grepl("\\[neut/lymph\\]", s_rr$parameter), ]
 #> Compositional animal model: posterior median and 95% HPD interval
 #> Heritabilities are conditional on the fixed effects.
-#>
+#> 
 #> Heritability of log-ratios
 #>                      parameter estimate lower upper ess
 #>  age=1:h2_logratio[neut/lymph]    0.444 0.359 0.522 240
 #>  age=4:h2_logratio[neut/lymph]    0.306 0.220 0.375 271
 #>  age=7:h2_logratio[neut/lymph]    0.417 0.328 0.486 236
-#>
-#> Additive genetic variance of log-ratios
+#> 
+#> Evolvability: V_A of log-ratios (mean-standardised) and CV_A (%) of proportions
 #>                      parameter estimate lower upper ess
 #>  age=1:VA_logratio[neut/lymph]    0.512 0.391 0.636 300
 #>  age=4:VA_logratio[neut/lymph]    0.275 0.196 0.357 289
 #>  age=7:VA_logratio[neut/lymph]    0.450 0.336 0.549 290
-#>
+#> 
 #> Variance shares of other random effects
 #>                                  parameter estimate lower upper ess
 #>  age=1:prop_permanent_logratio[neut/lymph]    0.203 0.140 0.275 217
 #>  age=4:prop_permanent_logratio[neut/lymph]    0.243 0.186 0.328 274
 #>  age=7:prop_permanent_logratio[neut/lymph]    0.208 0.147 0.285 161
-#>
+#> 
 #> Repeatability
 #>                       parameter estimate lower upper ess
 #>  age=1:rep_logratio[neut/lymph]    0.647 0.610 0.674 841
 #>  age=4:rep_logratio[neut/lymph]    0.550 0.518 0.581 714
 #>  age=7:rep_logratio[neut/lymph]    0.626 0.593 0.658 761
-#>
+#> 
 #> Genetic correlations of proportions (shaped by the unit sum)
 #>                  parameter estimate  lower  upper ess
 #>  age=1:rG_prop[neut/lymph]   -0.793 -0.870 -0.708 234
-#>  age=4:rG_prop[neut/lymph]   -0.741 -0.837 -0.628 321
-#>  age=7:rG_prop[neut/lymph]   -0.711 -0.811 -0.618 285
-#>
+#>  age=4:rG_prop[neut/lymph]   -0.741 -0.847 -0.639 321
+#>  age=7:rG_prop[neut/lymph]   -0.711 -0.811 -0.618 286
+#> 
 #> Genetic correlations between groups or ages
 #>                   parameter estimate   lower upper ess
 #>  rG_age=1_age=4[neut/lymph]    0.774  0.7056 0.846 270
 #>  rG_age=1_age=7[neut/lymph]    0.150 -0.0344 0.324 394
 #>  rG_age=4_age=7[neut/lymph]    0.742  0.6618 0.812 336
-#>
+#> 
 #> Monte Carlo seed: 1
 #> Some effective sample sizes are below 400.
 ```
@@ -424,7 +1978,7 @@ a band for the credible interval and tick marks showing how many records
 fall at each age. `type = "partition"` gives one bar per age.
 
 
-```r
+``` r
 s_curve <- compQG(fit_rr, ages = seq(1, 7, by = 1), seed = 1,
                   prop_method = "delta")
 plot(s_curve, type = "age")
@@ -432,17 +1986,15 @@ plot(s_curve, type = "age")
 
 <div class="figure">
 <img src="figures/repeated-measures-rr-plot-1.png" alt="plot of chunk rr-plot" width="672" />
-<p class="caption">plot of chunk rr-plot</p>
 </div>
 
 
-```r
+``` r
 plot(s_curve, type = "partition")
 ```
 
 <div class="figure">
 <img src="figures/repeated-measures-rr-partition-1.png" alt="plot of chunk rr-partition" width="672" />
-<p class="caption">plot of chunk rr-partition</p>
 </div>
 
 ### Residual variance that changes with age
@@ -454,7 +2006,7 @@ residual is truly largest. `age_breaks` gives each age class its own
 residual matrix:
 
 
-```r
+``` r
 fit_comp_animal(dat_rr, parts, ped, age = "age", repeated = TRUE,
                 age_breaks = c(2, 4, 6))   # classes <2, 2-4, 4-6, >=6
 ```
@@ -474,7 +2026,8 @@ simulations it chose the richest model even when the true curves were
 straight lines. Degree 0 means no change with age: degree 0 for the genetic
 term is the repeatability model with age-specific residuals.
 
-```{r rr-compare, eval = FALSE}
+
+``` r
 fit_rr <- fit_comp_animal(dat_rr, parts, ped, age = "age", repeated = TRUE,
                           age_breaks = 4, nitt = 15000, burnin = 3000,
                           thin = 12)
@@ -521,7 +2074,8 @@ A common choice in wild populations, first-order curves for the genetic
 and permanent-environment effects and residual variances for juveniles,
 1-2, 3-4 and 5 or more years, is
 
-```{r rr-sparrow, eval = FALSE}
+
+``` r
 fit_comp_animal(dat, parts, ped, age = "age", repeated = TRUE,
                 age_order = 1, age_breaks = c(1, 3, 5))
 ```
@@ -535,7 +2089,8 @@ any age.
 With ages measured in days or with many distinct values, `age_bin` rounds
 them to the nearest multiple of a bin width before fitting:
 
-```{r rr-bin, eval = FALSE}
+
+``` r
 fit_comp_animal(dat, parts, ped, age = "age_days", repeated = TRUE,
                 age_bin = 30)   # months, roughly
 ```

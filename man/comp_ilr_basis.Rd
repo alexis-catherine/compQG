@@ -33,9 +33,9 @@ colSums(Psi)                # zero: columns are contrasts
 }
 \seealso{
 Other composition tools:
-\code{\link{comp_ilr}()},
-\code{\link{comp_replace_zeros}()},
-\code{\link{comp_sbp_basis}()},
-\code{\link{comp_to_proportion}()}
+\code{\link[=comp_ilr]{comp_ilr()}},
+\code{\link[=comp_replace_zeros]{comp_replace_zeros()}},
+\code{\link[=comp_sbp_basis]{comp_sbp_basis()}},
+\code{\link[=comp_to_proportion]{comp_to_proportion()}}
 }
 \concept{composition tools}

@@ -87,9 +87,9 @@ comp_to_proportion(mu, VA, VR, fit$basis)$h2
 }
 \seealso{
 Other composition tools:
-\code{\link{comp_ilr}()},
-\code{\link{comp_ilr_basis}()},
-\code{\link{comp_replace_zeros}()},
-\code{\link{comp_sbp_basis}()}
+\code{\link[=comp_ilr]{comp_ilr()}},
+\code{\link[=comp_ilr_basis]{comp_ilr_basis()}},
+\code{\link[=comp_replace_zeros]{comp_replace_zeros()}},
+\code{\link[=comp_sbp_basis]{comp_sbp_basis()}}
 }
 \concept{composition tools}

@@ -51,8 +51,8 @@ tp$VA
 }
 \seealso{
 Other simulation:
-\code{\link{simulate_comp}()},
-\code{\link{simulate_pedigree}()},
-\code{\link{simulate_trait}()}
+\code{\link[=simulate_comp]{simulate_comp()}},
+\code{\link[=simulate_pedigree]{simulate_pedigree()}},
+\code{\link[=simulate_trait]{simulate_trait()}}
 }
 \concept{simulation}

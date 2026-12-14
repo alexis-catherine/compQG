@@ -51,9 +51,9 @@ comp_replace_zeros(Y, method = "squeeze")
 \code{vignette("compositional-primer")}, section 7, and \code{vignette("troubleshooting")}.
 
 Other composition tools:
-\code{\link{comp_ilr}()},
-\code{\link{comp_ilr_basis}()},
-\code{\link{comp_sbp_basis}()},
-\code{\link{comp_to_proportion}()}
+\code{\link[=comp_ilr]{comp_ilr()}},
+\code{\link[=comp_ilr_basis]{comp_ilr_basis()}},
+\code{\link[=comp_sbp_basis]{comp_sbp_basis()}},
+\code{\link[=comp_to_proportion]{comp_to_proportion()}}
 }
 \concept{composition tools}
