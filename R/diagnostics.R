@@ -140,8 +140,12 @@ fixed_original_units <- function(fit) {
   nm <- colnames(Sol)
   resp <- sub("^trait([^:]+).*$", "\\1", nm)
   rest <- ifelse(grepl(":", nm), sub("^[^:]+:", "", nm), "")
-  is_intercept <- rest == "" |
-    (!is.null(fit$by) & startsWith(rest, fit$by %||% "\001"))
+  # Group means in a `by` model are named "<by><level>", as MCMCglmm names
+  # them (trait:sex gives "traitz1:sexF"). Match them exactly: a prefix
+  # test would also catch a covariate whose name starts with the by name.
+  by_means <- if (is.null(fit$by)) character(0) else
+    paste0(fit$by, fit$levels)
+  is_intercept <- rest == "" | rest %in% by_means
   out <- Sol
   # Covariates: beta_x = beta_s / sd, intercept = a_s - sum(beta_s * mean / sd)
   for (v in names(cov_sc)) {

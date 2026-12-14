@@ -15,7 +15,9 @@ counts), one row per individual and one column per part. Each row is
 rescaled to sum to 1; a warning reports the range of the row sums when
 that changes anything. Zeros are not allowed (see \code{\link[=comp_replace_zeros]{comp_replace_zeros()}}).}
 
-\item{basis}{A basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}}. Defaults to the pivot basis.}
+\item{basis}{A basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}}. Defaults to the pivot basis.
+If its rows are named, they are matched to the columns of \code{Y} by name,
+and names that do not match are an error.}
 
 \item{Z}{Matrix (or vector, for one individual) of ilr coordinates.}
 }

@@ -69,8 +69,10 @@
 #'   own residual matrices, such as `c(1, 3, 5)`. Default: one residual
 #'   matrix.
 #' @param basis ilr basis from [comp_ilr_basis()] or [comp_sbp_basis()],
-#'   matched to `parts` by row name. Default: the pivot basis. Only the
-#'   coordinate summaries depend on it.
+#'   matched to `parts` by row name (row names that do not match the parts
+#'   are an error; a basis without row names is used in the order of
+#'   `parts`). Default: the pivot basis. Only the coordinate summaries
+#'   depend on it.
 #' @param traits Numeric columns of `data` holding other traits to fit
 #'   jointly with the composition. Missing values are allowed. Gaussian
 #'   traits are centred and rescaled before fitting (kept in
@@ -184,7 +186,8 @@ fit_comp_animal <- function(data, parts, pedigree = NULL, id = "animal",
            call. = FALSE)
     }
   }
-  if (is.null(age) && (!is.null(age_breaks) || !identical(age_order, 1) ||
+  if (is.null(age) && (!is.null(age_breaks) ||
+                       !isTRUE(all.equal(as.numeric(age_order), 1)) ||
                        !is.null(age_mean_order) || !is.null(age_bin))) {
     stop("`age_breaks`, `age_bin`, `age_order` and `age_mean_order` need ",
          "`age`.", call. = FALSE)

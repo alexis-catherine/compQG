@@ -124,6 +124,8 @@ comp_sbp_basis <- function(partition) {
 #'   rescaled to sum to 1; a warning reports the range of the row sums when
 #'   that changes anything. Zeros are not allowed (see [comp_replace_zeros()]).
 #' @param basis A basis from [comp_ilr_basis()]. Defaults to the pivot basis.
+#'   If its rows are named, they are matched to the columns of `Y` by name,
+#'   and names that do not match are an error.
 #' @return `comp_ilr()`: an `n x (D-1)` matrix with attribute `"basis"`.
 #'   `comp_ilr_inv()`: an `n x D` matrix of proportions.
 #' @seealso `vignette("compositional-primer")`.
@@ -135,10 +137,13 @@ comp_sbp_basis <- function(partition) {
 #' Z
 #' comp_ilr_inv(Z)
 comp_ilr <- function(Y, basis = NULL) {
+  # Unnamed parts get names p1, p2, ...; a named basis is then used by
+  # position, as there are no part names to match it to.
+  named <- !is.null(colnames(Y))
   Y <- check_composition(Y)
   if (is.null(basis)) basis <- comp_ilr_basis(ncol(Y), parts = colnames(Y))
   check_basis(basis, ncol(Y))
-  basis <- match_basis(basis, colnames(Y))
+  basis <- match_basis(basis, if (named) colnames(Y))
   Z <- clr(Y) %*% basis
   colnames(Z) <- colnames(basis)
   attr(Z, "basis") <- basis
@@ -271,14 +276,28 @@ contrast_labels <- function(basis) {
   }, character(1))
 }
 
-# If the rows of the basis are named after the parts, put them in the
-# order of `parts`, keeping the contrast labels. Otherwise the
-# rows are taken to be in that order already.
+# If the rows of the basis are named, match them to `parts` by name and put
+# them in the order of `parts`, keeping the contrast labels. Names that do
+# not match are an error, since using the rows in the order given would
+# attach each contrast to the wrong parts. A basis without row names (or
+# parts without names) is used by position.
 match_basis <- function(basis, parts) {
   if (is.null(rownames(basis)) || is.null(parts) ||
-      !setequal(rownames(basis), parts) ||
       identical(rownames(basis), parts)) {
     return(basis)
+  }
+  extra <- setdiff(rownames(basis), parts)
+  missing <- setdiff(parts, rownames(basis))
+  if (length(extra) || length(missing) || anyDuplicated(rownames(basis))) {
+    q <- function(x) paste0('"', x, '"', collapse = ", ")
+    stop("Basis row names do not match the parts: ",
+         if (length(extra)) paste(q(extra), if (length(extra) == 1)
+           "matches no part" else "match no part"),
+         if (length(extra) && length(missing)) "; ",
+         if (length(missing)) paste(q(missing), if (length(missing) == 1)
+           "has no basis row" else "have no basis row"),
+         if (!length(extra) && !length(missing)) "duplicated row names",
+         ".", call. = FALSE)
   }
   lab <- attr(basis, "contrasts")
   basis <- basis[parts, , drop = FALSE]

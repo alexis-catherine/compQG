@@ -75,6 +75,26 @@ test_that("fixed effects go back to original units", {
                             "trait units"))
 })
 
+test_that("a covariate named like the `by` column is a slope, not a mean", {
+  # by = "sex" with levels F and M; covariates whose names start with "sex"
+  # must keep their slopes (a prefix test treated them as group means).
+  Sol <- cbind("traitz1:sexF" = c(1, 2), "traitz1:sexM" = c(0.5, 1.5),
+               "traitz1:sexratio" = c(0.8, 0.4),
+               "traitz1:sex_Male_count" = c(0.2, 0.6))
+  fit <- list(model = list(Sol = coda::mcmc(Sol)), by = "sex",
+              levels = c("F", "M"),
+              covariate_scaling = list(
+                sexratio = c(centre = 50, scale = 5),
+                sex_Male_count = c(centre = 3, scale = 2)))
+  out <- compQG:::fixed_original_units(fit)
+  adj <- Sol[, "traitz1:sexratio"] * 50 / 5 +
+    Sol[, "traitz1:sex_Male_count"] * 3 / 2
+  expect_equal(out$mean, c(mean(Sol[, "traitz1:sexF"] - adj),
+                           mean(Sol[, "traitz1:sexM"] - adj),
+                           mean(Sol[, "traitz1:sexratio"] / 5),
+                           mean(Sol[, "traitz1:sex_Male_count"] / 2)))
+})
+
 test_that("split_chains() keeps chains apart", {
   x <- matrix(1:10, 10, 1, dimnames = list(NULL, "a"))
   expect_true(coda::is.mcmc.list(compQG:::split_chains(x, c(5, 5))))
@@ -134,6 +154,16 @@ test_that("age arguments are checked", {
                         VA_slope = 0.5 * tp$VA)
   expect_error(fit_comp_animal(long, c("a", "b", "c"), ped, repeated = TRUE,
                                age_breaks = 2), "need .age.")
+  # The default degree is checked by value, so 1L is fine without `age`.
+  one <- simulate_comp(ped, tp)
+  expect_s3_class(fit_comp_animal(one, c("a", "b", "c"), ped, age_order = 1L,
+                                  nitt = 30, burnin = 10, thin = 1,
+                                  progress = FALSE), "comp_animal")
+  expect_error(fit_comp_animal(one, c("a", "b", "c"), ped, age_order = 2,
+                               progress = FALSE), "need .age.")
+  expect_error(fit_comp_animal(one, c("a", "b", "c"), ped,
+                               age_order = c(1, 1), progress = FALSE),
+               "need .age.")
   expect_error(fit_comp_animal(long, c("a", "b", "c"), ped, repeated = TRUE,
                                age = "age", age_breaks = c(1.2, 1.5)),
                "No records in age class")

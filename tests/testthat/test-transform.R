@@ -139,7 +139,26 @@ test_that("comp_ilr() matches a named basis to the columns by name", {
               dimnames = list(NULL, c("a", "b", "c")))
   expect_equal(comp_ilr(Y[, c("c", "a", "b")], B), comp_ilr(Y, B),
                ignore_attr = TRUE)
-  # names that are not the part names: rows are used in order, as before
-  Y2 <- Y; colnames(Y2) <- c("x", "y", "z")
-  expect_equal(comp_ilr(Y2, B), comp_ilr(Y, B), ignore_attr = TRUE)
+  # a basis without row names is used in the order of the columns
+  B0 <- B; rownames(B0) <- NULL
+  expect_equal(comp_ilr(Y, B0), comp_ilr(Y, B), ignore_attr = TRUE)
+})
+
+test_that("basis row names that do not match the parts are an error", {
+  partition <- cbind(c(1, 1, -1), c(1, -1, 0))
+  rownames(partition) <- c("Neut", "mono", "eos")
+  B <- comp_sbp_basis(partition)
+  Y <- matrix(c(0.5, 0.3, 0.2, 0.2, 0.2, 0.6), 2, byrow = TRUE,
+              dimnames = list(NULL, c("eos", "neutrophil", "mono")))
+  expect_error(comp_ilr(Y, B),
+               paste0('"Neut" matches no part; "neutrophil" has no basis ',
+                      'row'), fixed = TRUE)
+  colnames(Y) <- c("x", "y", "z")
+  expect_error(comp_ilr(Y, B), '"Neut", "mono", "eos" match no part',
+               fixed = TRUE)
+  dat <- data.frame(animal = c("1", "2"), Y)
+  ped <- data.frame(animal = c("1", "2"), dam = NA, sire = NA)
+  expect_error(fit_comp_animal(dat, parts = c("x", "y", "z"), pedigree = ped,
+                               basis = B, progress = FALSE),
+               "Basis row names do not match the parts")
 })

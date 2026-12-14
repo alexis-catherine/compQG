@@ -94,8 +94,10 @@ exact ages.}
 the largest of \code{age_order}, and at least 1.}
 
 \item{basis}{ilr basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}} or \code{\link[=comp_sbp_basis]{comp_sbp_basis()}},
-matched to \code{parts} by row name. Default: the pivot basis. Only the
-coordinate summaries depend on it.}
+matched to \code{parts} by row name (row names that do not match the parts
+are an error; a basis without row names is used in the order of
+\code{parts}). Default: the pivot basis. Only the coordinate summaries
+depend on it.}
 
 \item{traits}{Numeric columns of \code{data} holding other traits to fit
 jointly with the composition. Missing values are allowed. Gaussian
