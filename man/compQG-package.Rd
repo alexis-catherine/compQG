@@ -64,11 +64,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Alexis Garretson \email{you@example.org}
+\strong{Maintainer}: Alexis Garretson \email{alexis.garretson@genetics.utah.edu}
 
 Authors:
 \itemize{
-  \item Alexis Garretson \email{you@example.org}
+  \item Alexis Garretson \email{alexis.garretson@genetics.utah.edu}
 }
 
 }
