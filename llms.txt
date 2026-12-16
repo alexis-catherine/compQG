@@ -1,0 +1,243 @@
+# compQG
+
+`compQG` estimates heritabilities, repeatabilities and genetic
+correlations of compositional traits, such as white blood cell
+differentials, milk composition or microbiome relative abundances.
+
+Proportions are constrained to sum to one, so analysing them one at a
+time gives correlations that are forced by the constraint and results
+that change when a part is added or dropped. `compQG` maps the parts to
+isometric log-ratio (ilr) coordinates, fits a multivariate animal model
+with [MCMCglmm](https://CRAN.R-project.org/package=MCMCglmm), and
+reports every result on two scales that do not depend on how the
+coordinates were chosen:
+
+- log-ratios, such as the heritability of log(neutrophils /
+  lymphocytes);
+- proportions, such as the heritability of the neutrophil share itself.
+
+## Installation
+
+``` r
+
+# install.packages("remotes")
+remotes::install_github("alexis-catherine/compQG")
+```
+
+## Example
+
+``` r
+
+library(compQG)
+
+# Simulated data: a pedigree and a four-part composition with known
+# genetic parameters.
+set.seed(1)
+ped <- simulate_pedigree(n_gen = 3, n_per_gen = 400, n_sires = 40)
+truth <- comp_params(c(neut = 0.50, lymph = 0.30, mono = 0.15, eos = 0.05),
+                     h2 = 0.3, structure = "pleio")
+dat <- simulate_comp(ped, truth)
+
+fit <- fit_comp_animal(dat, parts = c("neut", "lymph", "mono", "eos"),
+                       pedigree = ped)
+comp_diagnostics(fit)          # convergence verdict
+s <- compQG(fit)               # heritabilities and genetic correlations
+s
+plot(s, sections = c("logratio", "h2_prop", "rG_prop"))
+```
+
+![Forest plot of log-ratio heritabilities, proportion heritabilities and
+genetic correlations between
+proportions](reference/figures/README-forest.png)
+
+## Features
+
+Besides pairwise log-ratio heritabilities,
+[`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md)
+reports the range of heritability over all log-contrasts, the leading
+genetic axis, proportion-scale heritabilities and genetic correlations,
+and closure-free genetic correlations between log-ratios or balances of
+a partition you choose. Models can include covariates, extra random
+effects, separate genetics per sex, maternal genetic effects, repeated
+records (with repeatabilities) and random regression on age, and can be
+fitted jointly with Gaussian, Poisson or binary traits, with
+observed-scale results via
+[QGglmm](https://CRAN.R-project.org/package=QGglmm). Convergence and the
+prior are checked with
+[`comp_diagnostics()`](https://alexisgarretson.com/compQG/reference/comp_diagnostics.md),
+[`comp_gelman()`](https://alexisgarretson.com/compQG/reference/comp_gelman.md),
+[`comp_prior_check()`](https://alexisgarretson.com/compQG/reference/comp_prior_check.md)
+and
+[`comp_prior_sensitivity()`](https://alexisgarretson.com/compQG/reference/comp_prior_sensitivity.md),
+and
+[`simulate_comp()`](https://alexisgarretson.com/compQG/reference/simulate_comp.md)
+simulates data with known parameters.
+
+## Documentation
+
+The [package website](https://alexis-catherine.github.io/compQG/) has
+the reference manual and these articles, which are also installed as
+vignettes (`browseVignettes("compQG")`):
+
+| Article | Covers |
+|----|----|
+| [Get started](https://alexis-catherine.github.io/compQG/articles/compQG.html) | a complete analysis in five steps |
+| [Compositional data](https://alexis-catherine.github.io/compQG/articles/compositional-primer.html) | closure, log-ratios, ilr coordinates and bases |
+| [Reading the output](https://alexis-catherine.github.io/compQG/articles/reading-output.html) | every row of [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md), the two scales, plots |
+| [Custom bases](https://alexis-catherine.github.io/compQG/articles/custom-bases.html) | balances you choose, and their heritabilities |
+| [Priors and convergence](https://alexis-catherine.github.io/compQG/articles/priors-convergence.html) | priors, diagnostics, how long to run, what to report |
+| [Model extensions](https://alexis-catherine.github.io/compQG/articles/model-extensions.html) | covariates, random effects, sexes, maternal effects |
+| [Repeated measures](https://alexis-catherine.github.io/compQG/articles/repeated-measures.html) | repeatability, and random regression on age |
+| [Outside traits](https://alexis-catherine.github.io/compQG/articles/outside-traits.html) | joint models with continuous, count and binary traits |
+| [Case study](https://alexis-catherine.github.io/compQG/articles/case-study.html) | milk composition from raw data to a results paragraph |
+| [Troubleshooting](https://alexis-catherine.github.io/compQG/articles/troubleshooting.html) | every error and warning, and what to do |
+
+## Possible future additions
+
+Not yet built; suggestions and use cases are welcome in the issues.
+
+- Observed-scale results for ordinal outside traits with three or more
+  categories, via `QGglmm::QGmvparams(model = "ordinal")`.
+- An inbreeding option that adds each individual’s pedigree inbreeding
+  coefficient as a covariate.
+- A test for the presence of genetic variance by comparing DIC with and
+  without the animal term (DIC is unreliable for these models, so
+  intervals and
+  [`comp_prior_check()`](https://alexisgarretson.com/compQG/reference/comp_prior_check.md)
+  are preferred for now).
+- Random regression combined with `by` (separate curves per sex) or with
+  outside `traits`.
+- The direct-maternal genetic covariance, which MCMCglmm cannot estimate
+  for several responses at once; a univariate check per log-ratio is
+  possible meanwhile.
+- An option to count fixed-effect variance in V_P for models with `by`.
+- A naive per-percentage analysis for comparison with the log-ratio
+  results.
+- A faster back end (for example BLUPF90) for very large data sets.
+- A SummarizedExperiment interface for microbiome data.
+
+## Citation
+
+`citation("compQG")` gives the reference to cite. Please also cite
+MCMCglmm (`citation("MCMCglmm")`), and QGglmm when you report
+observed-scale results.
+
+## Getting help
+
+Report bugs and ask questions at
+<https://github.com/alexis-catherine/compQG/issues>, with a small
+reproducible example
+([`simulate_comp()`](https://alexisgarretson.com/compQG/reference/simulate_comp.md)
+makes one quickly).
+
+# Package index
+
+## Fit a model
+
+Fit a multivariate animal model to the ilr coordinates of a composition,
+with optional covariates, random effects, groups, maternal effects,
+repeated records, random regression and outside traits.
+
+- [`fit_comp_animal()`](https://alexisgarretson.com/compQG/reference/fit_comp_animal.md)
+  : Fit a compositional animal model
+- [`comp_age_models()`](https://alexisgarretson.com/compQG/reference/comp_age_models.md)
+  : Compare random regression models of different degree
+
+## Results
+
+Heritabilities, repeatabilities and genetic correlations of parts and
+log-ratios, on the log-ratio and proportion scales.
+
+- [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md) :
+  Heritabilities and genetic correlations of a compositional model
+- [`comp_posterior()`](https://alexisgarretson.com/compQG/reference/comp_posterior.md)
+  : Posterior distribution of compositional genetic summaries
+- [`summary(`*`<comp_animal>`*`)`](https://alexisgarretson.com/compQG/reference/summary.comp_animal.md)
+  : MCMCglmm summary of a compositional animal model
+- [`plot(`*`<compQG_summary>`*`)`](https://alexisgarretson.com/compQG/reference/plot.compQG_summary.md)
+  : Plot heritabilities, genetic correlations and g_max
+- [`plot(`*`<comp_animal>`*`)`](https://alexisgarretson.com/compQG/reference/plot.comp_animal.md)
+  : Plot a compositional animal model
+- [`tidy(`*`<comp_animal>`*`)`](https://alexisgarretson.com/compQG/reference/tidy.comp_animal.md)
+  [`tidy(`*`<compQG_summary>`*`)`](https://alexisgarretson.com/compQG/reference/tidy.comp_animal.md)
+  : Tidy a compositional animal model
+
+## Convergence and priors
+
+Check the chain and the influence of the prior.
+
+- [`comp_diagnostics()`](https://alexisgarretson.com/compQG/reference/comp_diagnostics.md)
+  : Convergence diagnostics for a fitted model
+- [`comp_gelman()`](https://alexisgarretson.com/compQG/reference/comp_gelman.md)
+  : Gelman-Rubin convergence check with several chains
+- [`comp_prior_check()`](https://alexisgarretson.com/compQG/reference/comp_prior_check.md)
+  : Compare each summary's prior with its posterior
+- [`plot(`*`<comp_prior_check>`*`)`](https://alexisgarretson.com/compQG/reference/plot.comp_prior_check.md)
+  : Plot prior against posterior
+- [`comp_prior_sensitivity()`](https://alexisgarretson.com/compQG/reference/comp_prior_sensitivity.md)
+  : Prior sensitivity: refit with the other prior and compare
+
+## Compositions and bases
+
+Log-ratio transforms, bases, zero replacement and the map from the ilr
+scale to the proportion scale.
+
+- [`comp_ilr()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md)
+  [`comp_ilr_inv()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md)
+  : Isometric log-ratio transform and its inverse
+- [`comp_ilr_basis()`](https://alexisgarretson.com/compQG/reference/comp_ilr_basis.md)
+  : Orthonormal ilr basis
+- [`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md)
+  : Balance basis from a sequential binary partition
+- [`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md)
+  : Replace zeros in a composition
+- [`comp_to_proportion()`](https://alexisgarretson.com/compQG/reference/comp_to_proportion.md)
+  : Genetic parameters on the proportion scale
+
+## Simulation
+
+Simulate pedigrees and data with known genetic parameters.
+
+- [`simulate_pedigree()`](https://alexisgarretson.com/compQG/reference/simulate_pedigree.md)
+  : Simulate a pedigree
+- [`comp_params()`](https://alexisgarretson.com/compQG/reference/comp_params.md)
+  : True genetic parameters for a simulated composition
+- [`simulate_comp()`](https://alexisgarretson.com/compQG/reference/simulate_comp.md)
+  : Simulate compositional phenotypes on a pedigree
+- [`simulate_trait()`](https://alexisgarretson.com/compQG/reference/simulate_trait.md)
+  : Simulate an outside trait that shares genetics with a composition
+
+## Package
+
+- [`compQG-package`](https://alexisgarretson.com/compQG/reference/compQG-package.md)
+  : compQG: quantitative genetics of compositional traits
+
+# Articles
+
+### Start here
+
+- [Get started with
+  compQG](https://alexisgarretson.com/compQG/articles/compQG.md):
+- [Compositional
+  data](https://alexisgarretson.com/compQG/articles/compositional-primer.md):
+- [Reading the
+  output](https://alexisgarretson.com/compQG/articles/reading-output.md):
+
+### Modelling
+
+- [Custom
+  bases](https://alexisgarretson.com/compQG/articles/custom-bases.md):
+- [Model
+  extensions](https://alexisgarretson.com/compQG/articles/model-extensions.md):
+- [Repeated
+  measures](https://alexisgarretson.com/compQG/articles/repeated-measures.md):
+- [Outside
+  traits](https://alexisgarretson.com/compQG/articles/outside-traits.md):
+
+### Doing it well
+
+- [Priors and
+  convergence](https://alexisgarretson.com/compQG/articles/priors-convergence.md):
+- [Case study: milk
+  composition](https://alexisgarretson.com/compQG/articles/case-study.md):
+- [Troubleshooting](https://alexisgarretson.com/compQG/articles/troubleshooting.md):

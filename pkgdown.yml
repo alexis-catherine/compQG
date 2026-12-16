@@ -1,0 +1,18 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  case-study: case-study.html
+  compositional-primer: compositional-primer.html
+  compQG: compQG.html
+  custom-bases: custom-bases.html
+  model-extensions: model-extensions.html
+  outside-traits: outside-traits.html
+  priors-convergence: priors-convergence.html
+  reading-output: reading-output.html
+  repeated-measures: repeated-measures.html
+  troubleshooting: troubleshooting.html
+last_built: 2026-12-16T19:28Z
+urls:
+  reference: https://alexisgarretson.com/compQG/reference
+  article: https://alexisgarretson.com/compQG/articles
