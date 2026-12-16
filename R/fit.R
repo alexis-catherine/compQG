@@ -104,7 +104,8 @@
 #'   `nu = d`. Check it with [comp_prior_check()].
 #' @param nitt,burnin,thin MCMC iterations, burn-in and thinning interval.
 #' @param progress Show a progress bar? Runs the chain in a background
-#'   process and needs 'callr' and 'cli'. Results are the same.
+#'   process and needs 'callr' and 'cli'. Results are the same. Off by
+#'   default while knitr runs, so the bar stays out of knitted documents.
 #' @param verbose Print MCMCglmm's iteration counter? Ignored with
 #'   `progress = TRUE`.
 #' @param ... Passed to [MCMCglmm::MCMCglmm()].
@@ -147,7 +148,9 @@ fit_comp_animal <- function(data, parts, pedigree = NULL, id = "animal",
                             prune = FALSE, relmat = NULL,
                             prior = c("px", "iw", "px_wide"),
                             nitt = 13000, burnin = 3000, thin = 10,
-                            progress = interactive(), verbose = FALSE, ...) {
+                            progress = interactive() &&
+                              !isTRUE(getOption("knitr.in.progress")),
+                            verbose = FALSE, ...) {
   prior <- match.arg(prior)
   by_genetic <- match.arg(by_genetic)
   random_structure <- match.arg(random_structure)
