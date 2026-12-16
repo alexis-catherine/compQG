@@ -78,8 +78,8 @@ plot.compQG_summary <- function(x, type = c("forest", "gmax", "partition",
       stop("`type = \"age\"` needs a random regression model ",
            "(fit_comp_animal(age = ...)).", call. = FALSE)
     }
-    old <- graphics::par(no.readonly = TRUE)
-    on.exit(graphics::par(old))
+    old <- save_plot_par()
+    on.exit(graphics::par(old), add = TRUE)
     if (type == "age") {
       plot_age(df, keep_lr, attr(x, "ages"), attr(x, "age_counts"), cols,
                ...)
@@ -92,8 +92,8 @@ plot.compQG_summary <- function(x, type = c("forest", "gmax", "partition",
     if (!any(startsWith(df$bare, "gmax["))) {
       stop("No g_max rows in this summary.", call. = FALSE)
     }
-    old <- graphics::par(no.readonly = TRUE)
-    on.exit(graphics::par(old))
+    old <- save_plot_par()
+    on.exit(graphics::par(old), add = TRUE)
     plot_gmax(df, cols, ...)
   } else {
     if (is.null(sections)) {
@@ -112,11 +112,19 @@ plot.compQG_summary <- function(x, type = c("forest", "gmax", "partition",
     df <- df[df$section %in% sections & !startsWith(df$bare, "mean_obs_"), ]
     groups <- unique(df$group)
     if (is.null(cols)) cols <- okabe_ito(length(groups))
-    old <- graphics::par(no.readonly = TRUE)
-    on.exit(graphics::par(old))
+    old <- save_plot_par()
+    on.exit(graphics::par(old), add = TRUE)
     plot_forest(df, sections, groups, cols, ...)
   }
   invisible(x)
+}
+
+# Save only the settings the plot helpers change. Restoring all of
+# par(no.readonly = TRUE) fails when the device is small, because the
+# saved plot size ("pin") can be negative. Resetting mfrow also clears
+# layout() and fig.
+save_plot_par <- function() {
+  graphics::par(c("mfrow", "mar", "mgp", "las", "tcl", "oma"))
 }
 
 # The Okabe-Ito palette, starting with blue.

@@ -242,6 +242,17 @@ test_that("plots and tidy() work, with and without by", {
   expect_gt(file.size(f), 1000)
   expect_error(plot(s, sections = "coord"), "No rows for section")
 
+  # A device whose saved plot size ("pin") is negative, as in a small
+  # RStudio plot pane: plotting must still restore the user's settings.
+  grDevices::png(tempfile(fileext = ".png"), width = 600, height = 600)
+  graphics::par(mar = c(1, 30, 1, 30))
+  expect_lt(graphics::par("pin")[1], 0)
+  expect_no_error(plot(s, sections = c("logratio", "h2_prop", "rG_prop")))
+  expect_no_error(plot(s, type = "gmax"))
+  expect_equal(graphics::par("mar"), c(1, 30, 1, 30))
+  expect_equal(graphics::par("mfrow"), c(1, 1))
+  grDevices::dev.off()
+
   td <- compQG:::tidy.compQG_summary(sb)
   expect_named(td, c("term", "estimate", "conf.low", "conf.high", "ess",
                      "section", "group"))

@@ -148,7 +148,7 @@ plot.comp_prior_check <- function(x, parameters = NULL, max_panels = 12,
   old <- graphics::par(mfrow = c(ceiling(length(pars) / nc), nc),
                        mar = c(3, 3, 2.5, 1), mgp = c(1.8, 0.5, 0), las = 1,
                        tcl = -0.3, oma = c(2, 0, 0, 0))
-  on.exit(graphics::par(old))
+  on.exit(graphics::par(old), add = TRUE)
   dens <- function(v) {
     v <- v[is.finite(v)]
     rng <- range(v)
