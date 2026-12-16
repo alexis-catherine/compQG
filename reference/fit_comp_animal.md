@@ -36,7 +36,7 @@ fit_comp_animal(
   nitt = 13000,
   burnin = 3000,
   thin = 10,
-  progress = interactive(),
+  progress = interactive() && !isTRUE(getOption("knitr.in.progress")),
   verbose = FALSE,
   ...
 )
@@ -210,7 +210,8 @@ fit_comp_animal(
 - progress:
 
   Show a progress bar? Runs the chain in a background process and needs
-  'callr' and 'cli'. Results are the same.
+  'callr' and 'cli'. Results are the same. Off by default while knitr
+  runs, so the bar stays out of knitted documents.
 
 - verbose:
 
