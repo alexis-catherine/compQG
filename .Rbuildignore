@@ -4,3 +4,8 @@
 ^doc$
 ^Meta$
 ^\.github$
+^LICENSE\.md$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^vignettes/.*\.orig$

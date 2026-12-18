@@ -142,6 +142,13 @@ test_that("comp_ilr() matches a named basis to the columns by name", {
   # a basis without row names is used in the order of the columns
   B0 <- B; rownames(B0) <- NULL
   expect_equal(comp_ilr(Y, B0), comp_ilr(Y, B), ignore_attr = TRUE)
+  # so is one with row names 1, 2, 3, as compositions::ilrBase() gives
+  B1 <- B0; rownames(B1) <- 1:3
+  expect_equal(comp_ilr(Y, B1), comp_ilr(Y, B), ignore_attr = TRUE)
+  # unless the parts are called 1, 2, 3, when they are matched by name
+  Y1 <- Y; colnames(Y1) <- c("3", "1", "2")
+  expect_equal(comp_ilr(Y1, B1), comp_ilr(Y[, c("b", "c", "a")], B0),
+               ignore_attr = TRUE)
 })
 
 test_that("basis row names that do not match the parts are an error", {

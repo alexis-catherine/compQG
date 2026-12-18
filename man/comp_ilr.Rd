@@ -17,7 +17,8 @@ that changes anything. Zeros are not allowed (see \code{\link[=comp_replace_zero
 
 \item{basis}{A basis from \code{\link[=comp_ilr_basis]{comp_ilr_basis()}}. Defaults to the pivot basis.
 If its rows are named, they are matched to the columns of \code{Y} by name,
-and names that do not match are an error.}
+and names that do not match are an error. Row names 1, 2, ... (as
+from \code{compositions::ilrBase()}) count as no names.}
 
 \item{Z}{Matrix (or vector, for one individual) of ilr coordinates.}
 }

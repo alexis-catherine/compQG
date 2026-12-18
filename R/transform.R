@@ -125,7 +125,8 @@ comp_sbp_basis <- function(partition) {
 #'   that changes anything. Zeros are not allowed (see [comp_replace_zeros()]).
 #' @param basis A basis from [comp_ilr_basis()]. Defaults to the pivot basis.
 #'   If its rows are named, they are matched to the columns of `Y` by name,
-#'   and names that do not match are an error.
+#'   and names that do not match are an error. Row names 1, 2, ... (as
+#'   from `compositions::ilrBase()`) count as no names.
 #' @return `comp_ilr()`: an `n x (D-1)` matrix with attribute `"basis"`.
 #'   `comp_ilr_inv()`: an `n x D` matrix of proportions.
 #' @seealso `vignette("compositional-primer")`.
@@ -279,11 +280,18 @@ contrast_labels <- function(basis) {
 # If the rows of the basis are named, match them to `parts` by name and put
 # them in the order of `parts`, keeping the contrast labels. Names that do
 # not match are an error, since using the rows in the order given would
-# attach each contrast to the wrong parts. A basis without row names (or
-# parts without names) is used by position.
+# attach each contrast to the wrong parts. A basis without row names, or
+# with row names 1, 2, ..., D (or parts without names), is used by
+# position.
 match_basis <- function(basis, parts) {
-  if (is.null(rownames(basis)) || is.null(parts) ||
-      identical(rownames(basis), parts)) {
+  rows <- rownames(basis)
+  if (is.null(rows) || is.null(parts) || identical(rows, parts)) {
+    return(basis)
+  }
+  # Row names 1, 2, ..., D, as from compositions::ilrBase(), are positions,
+  # not part names, unless the parts themselves are called that.
+  if (identical(rows, as.character(seq_len(nrow(basis)))) &&
+      !setequal(rows, parts)) {
     return(basis)
   }
   extra <- setdiff(rownames(basis), parts)

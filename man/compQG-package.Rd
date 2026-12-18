@@ -57,8 +57,8 @@ binary traits.
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://alexisgarretson.com/compQG/}
   \item \url{https://github.com/alexis-catherine/compQG}
-  \item \url{https://alexis-catherine.github.io/compQG/}
   \item Report bugs at \url{https://github.com/alexis-catherine/compQG/issues}
 }
 

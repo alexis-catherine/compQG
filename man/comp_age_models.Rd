@@ -66,14 +66,16 @@ the ends of the age range.
 }
 \examples{
 \donttest{
+# A small example that runs in a few seconds. For real data, use more
+# iterations and the default degrees.
 set.seed(1)
-ped <- simulate_pedigree(n_gen = 3, n_per_gen = 150, n_sires = 15)
-dat <- simulate_comp(ped, comp_params(), n_records = 3, ages = 1:3,
-                     VA_slope = diag(0.1, 3))
-fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
+ped <- simulate_pedigree(n_gen = 2, n_per_gen = 60, n_sires = 6)
+dat <- simulate_comp(ped, comp_params(centre = c(0.5, 0.3, 0.2)),
+                     n_records = 3, ages = 1:3, VA_slope = diag(0.1, 2))
+fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3"),
                        pedigree = ped, repeated = TRUE, age = "age",
-                       nitt = 3000, burnin = 1000, thin = 2)
-cmp <- comp_age_models(fit, orders = 0:1, permanent_orders = 0:1)
+                       nitt = 1000, burnin = 500, thin = 1)
+cmp <- comp_age_models(fit, orders = 0:1, permanent_orders = 0)
 cmp
 compQG(cmp$best, n_mc = 200)
 }
