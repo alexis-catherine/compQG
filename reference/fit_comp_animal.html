@@ -105,8 +105,10 @@ model to them with <code><a href="https://rdrr.io/pkg/MCMCglmm/man/MCMCglmm.html
 <dd><p>Columns of <code>data</code> holding the composition (proportions,
 percentages or counts). Rows are rescaled to sum to 1, with a warning
 giving the range of row sums. List every part, including any
-remainder such as water in milk. Zeros are an error; see
-<code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code>.</p></dd>
+remainder such as water in milk. At least three parts are needed.
+Zeros are an error; see <code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code>. Parts that are
+proportional to each other (the same log-ratio in every record) are an
+error too: merge them or keep one.</p></dd>
 
 
 <dt id="arg-pedigree">pedigree<a class="anchor" aria-label="anchor" href="#arg-pedigree"></a></dt>

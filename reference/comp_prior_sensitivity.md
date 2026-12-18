@@ -64,11 +64,13 @@ fit <- fit_comp_animal(dat, parts = c("p1", "p2", "p3", "p4"),
                        pedigree = ped, nitt = 3000, burnin = 1000, thin = 2)
 comp_prior_sensitivity(fit, n_mc = 200)
 #> Prior sensitivity: px (fitted) against iw (refit)
-#> 1 of 33 summaries move by more than 0.25 of their interval width.
+#> 3 of 33 summaries move by more than 0.25 of their interval width.
 #> 
 #> Flagged (largest moves first):
-#>  parameter     px    iw  shift shift_rel
-#>     h2_min 0.0913 0.173 0.0817     0.323
+#>  parameter      px     iw   shift shift_rel
+#>   gmax[p4] -0.5901  0.642  1.2319     1.282
+#>   gmax[p2]  0.5167 -0.508 -1.0251    -0.889
+#>     h2_min  0.0913  0.173  0.0817     0.323
 #> 
 #> Seed: 1500598340
 # }

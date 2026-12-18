@@ -53,8 +53,11 @@ fit_comp_animal(
   Columns of `data` holding the composition (proportions, percentages or
   counts). Rows are rescaled to sum to 1, with a warning giving the
   range of row sums. List every part, including any remainder such as
-  water in milk. Zeros are an error; see
+  water in milk. At least three parts are needed. Zeros are an error;
+  see
   [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html).
+  Parts that are proportional to each other (the same log-ratio in every
+  record) are an error too: merge them or keep one.
 
 - pedigree:
 
