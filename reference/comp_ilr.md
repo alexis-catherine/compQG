@@ -29,7 +29,9 @@ comp_ilr_inv(Z, basis = attr(Z, "basis"))
   [`comp_ilr_basis()`](https://alexisgarretson.com/compQG/reference/comp_ilr_basis.md).
   Defaults to the pivot basis. If its rows are named, they are matched
   to the columns of `Y` by name, and names that do not match are an
-  error.
+  error. Row names 1, 2, ... (as from
+  [`compositions::ilrBase()`](https://rdrr.io/pkg/compositions/man/ilrBase.html))
+  count as no names.
 
 - Z:
 

@@ -75,22 +75,22 @@ simulates data with known parameters.
 
 ## Documentation
 
-The [package website](https://alexis-catherine.github.io/compQG/) has
-the reference manual and these articles, which are also installed as
+The [package website](https://alexisgarretson.com/compQG/) has the
+reference manual and these articles, which are also installed as
 vignettes (`browseVignettes("compQG")`):
 
 | Article | Covers |
 |----|----|
-| [Get started](https://alexis-catherine.github.io/compQG/articles/compQG.html) | a complete analysis in five steps |
-| [Compositional data](https://alexis-catherine.github.io/compQG/articles/compositional-primer.html) | closure, log-ratios, ilr coordinates and bases |
-| [Reading the output](https://alexis-catherine.github.io/compQG/articles/reading-output.html) | every row of [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md), the two scales, plots |
-| [Custom bases](https://alexis-catherine.github.io/compQG/articles/custom-bases.html) | balances you choose, and their heritabilities |
-| [Priors and convergence](https://alexis-catherine.github.io/compQG/articles/priors-convergence.html) | priors, diagnostics, how long to run, what to report |
-| [Model extensions](https://alexis-catherine.github.io/compQG/articles/model-extensions.html) | covariates, random effects, sexes, maternal effects |
-| [Repeated measures](https://alexis-catherine.github.io/compQG/articles/repeated-measures.html) | repeatability, and random regression on age |
-| [Outside traits](https://alexis-catherine.github.io/compQG/articles/outside-traits.html) | joint models with continuous, count and binary traits |
-| [Case study](https://alexis-catherine.github.io/compQG/articles/case-study.html) | milk composition from raw data to a results paragraph |
-| [Troubleshooting](https://alexis-catherine.github.io/compQG/articles/troubleshooting.html) | every error and warning, and what to do |
+| [Get started](https://alexisgarretson.com/compQG/articles/compQG.html) | a complete analysis in five steps |
+| [Compositional data](https://alexisgarretson.com/compQG/articles/compositional-primer.html) | closure, log-ratios, ilr coordinates and bases |
+| [Reading the output](https://alexisgarretson.com/compQG/articles/reading-output.html) | every row of [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md), the two scales, plots |
+| [Custom bases](https://alexisgarretson.com/compQG/articles/custom-bases.html) | balances you choose, and their heritabilities |
+| [Priors and convergence](https://alexisgarretson.com/compQG/articles/priors-convergence.html) | priors, diagnostics, how long to run, what to report |
+| [Model extensions](https://alexisgarretson.com/compQG/articles/model-extensions.html) | covariates, random effects, sexes, maternal effects |
+| [Repeated measures](https://alexisgarretson.com/compQG/articles/repeated-measures.html) | repeatability, and random regression on age |
+| [Outside traits](https://alexisgarretson.com/compQG/articles/outside-traits.html) | joint models with continuous, count and binary traits |
+| [Case study](https://alexisgarretson.com/compQG/articles/case-study.html) | milk composition from raw data to a results paragraph |
+| [Troubleshooting](https://alexisgarretson.com/compQG/articles/troubleshooting.html) | every error and warning, and what to do |
 
 ## Possible future additions
 

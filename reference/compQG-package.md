@@ -79,9 +79,9 @@ Each is installed as a vignette and is also on the package website.
 
 Useful links:
 
-- <https://github.com/alexis-catherine/compQG>
+- <https://alexisgarretson.com/compQG/>
 
-- <https://alexis-catherine.github.io/compQG/>
+- <https://github.com/alexis-catherine/compQG>
 
 - Report bugs at <https://github.com/alexis-catherine/compQG/issues>
 
