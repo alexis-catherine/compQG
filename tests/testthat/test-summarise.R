@@ -44,7 +44,7 @@ test_that("fixed_variance = 'include' adds the variance between means", {
   tp <- comp_params(c(0.5, 0.3, 0.2), var_amount = 0.05)
   M <- rbind(tp$mu + c(-1, 0), tp$mu + c(1, 0))[rep(1:2, 100), ]
   # ilr scale: the variance between the two means is exactly 1 on z1
-  expect_equal(unname(compQG:::fixed_effect_cov(M, 2)), matrix(c(1, 0, 0, 0), 2))
+  expect_equal(unname(compcore::fixed_effect_cov(M, 2)), matrix(c(1, 0, 0, 0), 2))
   set.seed(3)
   ex <- comp_to_proportion(M, tp$VA, tp$VR, tp$basis, n_mc = 2e4)
   inc <- comp_to_proportion(M, tp$VA, tp$VR, tp$basis, n_mc = 2e4,
@@ -98,11 +98,11 @@ test_that("the first pivot coordinate's h2 is the clr h2 of the first part", {
 test_that("named log-ratios: h2 and rG are basis-free and match the clr", {
   tp <- comp_params(c(0.5, 0.3, 0.15, 0.05), structure = "pleio")
   parts <- rownames(tp$basis)
-  W <- compQG:::parse_logratios(c("p1/p4", "p2 / p4", "p1+p2/p3"), parts)
+  W <- compcore::parse_logratios(c("p1/p4", "p2 / p4", "p1+p2/p3"), parts)
   expect_equal(colnames(W), c("p1/p4", "p2/p4", "p1+p2/p3"))
   expect_equal(unname(W[, 3]), c(0.5, 0.5, -1, 0))
   VP <- tp$VA + tp$VR
-  a <- compQG:::logratio_summaries(tp$VA, VP, tp$basis, W)
+  a <- compcore::logratio_summaries(tp$VA, VP, tp$basis, W)
   # by hand on the clr scale
   C_A <- tp$basis %*% tp$VA %*% t(tp$basis)
   G <- t(W) %*% C_A %*% W
@@ -111,7 +111,7 @@ test_that("named log-ratios: h2 and rG are basis-free and match the clr", {
   # the same under another basis
   Q <- qr.Q(qr(matrix(c(2, 1, 0, 1, 3, 1, 0, 1, 4), 3)))
   B2 <- tp$basis %*% Q
-  b <- compQG:::logratio_summaries(t(Q) %*% tp$VA %*% Q, t(Q) %*% VP %*% Q,
+  b <- compcore::logratio_summaries(t(Q) %*% tp$VA %*% Q, t(Q) %*% VP %*% Q,
                                    B2, W)
   expect_equal(a, b)
   # pairwise ones already reported are not repeated
@@ -122,9 +122,9 @@ test_that("named log-ratios: h2 and rG are basis-free and match the clr", {
   expect_equal(unname(s["h2_logratio[p1+p2/p3]"]),
                unname(a["h2_logratio[p1+p2/p3]"]))
 
-  expect_error(compQG:::parse_logratios("p1-p2", parts), "numerator/denominator")
-  expect_error(compQG:::parse_logratios("p1/p9", parts), "Unknown part")
-  expect_error(compQG:::parse_logratios("p1+p2/p2", parts), "only once")
+  expect_error(compcore::parse_logratios("p1-p2", parts), "numerator/denominator")
+  expect_error(compcore::parse_logratios("p1/p9", parts), "Unknown part")
+  expect_error(compcore::parse_logratios("p1+p2/p2", parts), "only once")
 })
 
 test_that("outside-trait summaries match their definitions", {
@@ -168,7 +168,7 @@ test_that("evolvability rows: log-ratio V_A and CV_A of proportions", {
   tp <- comp_params(c(p1 = 0.5, p2 = 0.3, p3 = 0.2))
   s <- compQG:::comp_summaries(tp$mu, list(animal = tp$VA, units = tp$VR),
                                tp$basis, "delta")
-  va <- compQG:::variation_matrix(tp$VA, tp$basis)
+  va <- compcore::variation_matrix(tp$VA, tp$basis)
   expect_equal(unname(s["VA_logratio[p1/p3]"]), va[1, 3])
   bt <- comp_to_proportion(tp$mu, tp$VA, tp$VR, tp$basis, "delta")
   expect_equal(unname(s[paste0("CVA_prop[", c("p1", "p2", "p3"), "]")]),

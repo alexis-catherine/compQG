@@ -22,6 +22,7 @@ Depends:
     R (>= 4.1.0)
 Imports:
     coda,
+    compcore,
     graphics,
     grDevices,
     MASS,
@@ -44,6 +45,7 @@ Suggests:
     tibble,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
+Remotes: alexis-catherine/compcore
 Config/testthat/edition: 3
 URL: https://alexisgarretson.com/compQG/, https://github.com/alexis-catherine/compQG
 BugReports: https://github.com/alexis-catherine/compQG/issues

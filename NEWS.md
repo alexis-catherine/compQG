@@ -1,5 +1,14 @@
 # compQG 0.0.0.9000
 
+## compcore
+
+* Transforms, zero replacement, input checks and log-ratio summaries now
+  come from the compcore package, which compQG shares with qtl2comp.
+  `comp_ilr()`, `comp_ilr_inv()`, `comp_ilr_basis()`, `comp_sbp_basis()`,
+  `comp_replace_zeros()` and `comp_to_proportion()` are re-exported, so
+  existing code runs unchanged. The compositional data primer moves to
+  compcore: `vignette("compositional-primer", package = "compcore")`.
+
 ## New features
 
 * `comp_age_models()` refits a random regression model for each genetic

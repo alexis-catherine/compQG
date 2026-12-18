@@ -32,6 +32,15 @@ export(fit_comp_animal)
 export(simulate_comp)
 export(simulate_pedigree)
 export(simulate_trait)
+import(compcore)
+importFrom(compcore,
+  comp_ilr,
+  comp_ilr_basis,
+  comp_ilr_inv,
+  comp_replace_zeros,
+  comp_sbp_basis,
+  comp_to_proportion
+)
 importFrom(stats,
   as.formula,
   cov,

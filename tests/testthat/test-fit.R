@@ -453,3 +453,15 @@ test_that("prior sensitivity and Gelman-Rubin helpers refit the same model", {
   expect_s3_class(compQG(g$pooled, n_mc = 50), "compQG_summary")
   expect_error(comp_gelman(fit, chains = 1), "at least 2")
 })
+
+test_that("basis row names that do not match the parts stop the fit", {
+  partition <- cbind(c(1, 1, -1), c(1, -1, 0))
+  rownames(partition) <- c("Neut", "mono", "eos")
+  B <- comp_sbp_basis(partition)
+  dat <- data.frame(animal = c("1", "2"), x = c(0.5, 0.2), y = c(0.3, 0.2),
+                    z = c(0.2, 0.6))
+  ped <- data.frame(animal = c("1", "2"), dam = NA, sire = NA)
+  expect_error(fit_comp_animal(dat, parts = c("x", "y", "z"), pedigree = ped,
+                               basis = B, progress = FALSE),
+               "Basis row names do not match the parts")
+})

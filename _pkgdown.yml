@@ -48,11 +48,7 @@ reference:
     Log-ratio transforms, bases, zero replacement and the map from the
     ilr scale to the proportion scale.
   contents:
-  - comp_ilr
-  - comp_ilr_basis
-  - comp_sbp_basis
-  - comp_replace_zeros
-  - comp_to_proportion
+  - reexports
 - title: Simulation
   desc: Simulate pedigrees and data with known genetic parameters.
   contents:

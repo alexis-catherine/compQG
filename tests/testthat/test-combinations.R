@@ -312,7 +312,7 @@ test_that("random regression on age gives per-age summaries and plots", {
   Psi <- kronecker(compQG:::legendre_basis(5, fit$age), diag(2))
   VA <- Psi %*% C %*% t(Psi)
   expect_equal(unname(p1[1, "age=5:VA_logratio[a/b]"]),
-               compQG:::variation_matrix(VA, fit$basis)[1, 2])
+               compcore::variation_matrix(VA, fit$basis)[1, 2])
   expect_warning(comp_posterior(fit, prop_method = "delta", ages = 9,
                                 n_draws = 2), "extrapolation")
   f <- tempfile(fileext = ".pdf")
