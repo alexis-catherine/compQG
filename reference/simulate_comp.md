@@ -3,7 +3,7 @@
 Draws breeding values and residuals on the ilr scale from `params`, maps
 them to proportions, and optionally adds multinomial count sampling
 (with zeros replaced by
-[`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md)).
+[`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html)).
 
 ## Usage
 

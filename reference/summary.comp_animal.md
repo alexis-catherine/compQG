@@ -45,7 +45,7 @@ the geometric mean of the other three parts (on the log scale, suitably
 scaled). With the default pivot basis, coordinate `j` contrasts part `j`
 with all the parts after it in `parts`, so the coordinates change if you
 reorder the parts; with
-[`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md)
+[`comp_sbp_basis()`](https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html)
 they are the balances you chose.
 
 That is why these numbers depend on the basis, while everything

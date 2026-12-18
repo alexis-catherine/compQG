@@ -4,7 +4,7 @@ You never *need* to choose an ilr basis: every summary
 [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md)
 reports by default is the same whatever basis the model was fitted in
 (see
-[`vignette("compositional-primer")`](https://alexisgarretson.com/compQG/articles/compositional-primer.md),
+[`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html),
 section 5). Sometimes the coordinates themselves are of interest, for
 example the heritability of the balance between myeloid and lymphoid
 cells. That needs a basis in which one coordinate is that balance.
@@ -88,7 +88,7 @@ coordinate rows of
 - The splits must be nested: each split divides a group created by an
   earlier split (or the whole set, for the first). Otherwise the
   balances are not orthogonal, and
-  [`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md)
+  [`comp_sbp_basis()`](https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html)
   says so:
 
 ``` r

@@ -25,8 +25,7 @@ heritabilities and genetic correlations of the parts, use compQG()."></head><bod
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -102,7 +101,7 @@ means that <code>z1</code> compares neutrophils with the geometric mean of the
 other three parts (on the log scale, suitably scaled). With the default
 pivot basis, coordinate <code>j</code> contrasts part <code>j</code> with all the parts after
 it in <code>parts</code>, so the coordinates change if you reorder the parts; with
-<code><a href="comp_sbp_basis.html">comp_sbp_basis()</a></code> they are the balances you chose.</p>
+<code><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis()</a></code> they are the balances you chose.</p>
 <p>That is why these numbers depend on the basis, while everything
 <code><a href="compQG.html">compQG()</a></code> reports (heritabilities of log-ratios and proportions, genetic
 correlations, g_max) does not. Use this summary to check the fit itself:

@@ -23,8 +23,7 @@ depend on the choice of ilr basis."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -69,13 +68,13 @@ between individuals. Only the ratios between parts carry information, so
 every function first rescales ("closes") each row to sum to 1. When it
 has to rescale, it warns and reports the range of the row sums, so that a
 part left out by mistake does not go unnoticed.</p>
-<p>A typical workflow:</p><ol><li><p>Check and prepare the composition: <code><a href="comp_replace_zeros.html">comp_replace_zeros()</a></code> if there are zeros.</p></li>
+<p>A typical workflow:</p><ol><li><p>Check and prepare the composition: <code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code> if there are zeros.</p></li>
 <li><p>Fit the model: <code><a href="fit_comp_animal.html">fit_comp_animal()</a></code>.</p></li>
 <li><p>Summarise it: <code><a href="compQG.html">compQG()</a></code> for heritabilities and genetic correlations,
 <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> for the MCMCglmm model on the ilr scale, or
 <code><a href="comp_posterior.html">comp_posterior()</a></code> for the full posterior of each summary.</p></li>
 </ol><p><code><a href="simulate_comp.html">simulate_comp()</a></code> generates data with known parameters, for examples,
-tests and power checks. <code><a href="comp_ilr.html">comp_ilr()</a></code>, <code><a href="comp_ilr.html">comp_ilr_inv()</a></code> and <code><a href="comp_ilr_basis.html">comp_ilr_basis()</a></code> give
+tests and power checks. <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr.html" class="external-link">comp_ilr()</a></code>, <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr.html" class="external-link">comp_ilr_inv()</a></code> and <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html" class="external-link">comp_ilr_basis()</a></code> give
 direct access to the transforms.</p>
     </div>
     <div class="section level2">
@@ -83,7 +82,7 @@ direct access to the transforms.</p>
 
 
 <p>Each is installed as a vignette and is also on the package website.</p><ul><li><p><code><a href="../articles/compQG.html">vignette("compQG")</a></code>: get started, a complete analysis in five steps.</p></li>
-<li><p><code><a href="../articles/compositional-primer.html">vignette("compositional-primer")</a></code>: closure, log-ratios, ilr
+<li><p><code><a href="https://alexisgarretson.com/compcore/articles/compositional-primer.html" class="external-link">vignette("compositional-primer", package = "compcore")</a></code>: closure, log-ratios, ilr
 coordinates, bases and zeros.</p></li>
 <li><p><code><a href="../articles/reading-output.html">vignette("reading-output")</a></code>: every row of <code><a href="compQG.html">compQG()</a></code>, the log-ratio
 and proportion scales, plots and tidy output.</p></li>

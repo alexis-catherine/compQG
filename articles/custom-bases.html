@@ -34,8 +34,7 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+<li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -82,7 +81,8 @@
      dev/precompute_vignettes.R. Edit the .orig file, not this one. -->
 <p>You never <em>need</em> to choose an ilr basis: every summary
 <code><a href="../reference/compQG.html">compQG()</a></code> reports by default is the same whatever basis the
-model was fitted in (see <code><a href="../articles/compositional-primer.html">vignette("compositional-primer")</a></code>,
+model was fitted in (see
+<code><a href="https://alexisgarretson.com/compcore/articles/compositional-primer.html" class="external-link">vignette("compositional-primer", package = "compcore")</a></code>,
 section 5). Sometimes the coordinates themselves are of interest, for
 example the heritability of the balance between myeloid and lymphoid
 cells. That needs a basis in which one coordinate is that balance.</p>
@@ -134,7 +134,7 @@ second, <code>0</code> for parts not in that split.</p>
 <span><span class="co">#&gt; mono                    1               -1           1</span></span>
 <span><span class="co">#&gt; eos                     1               -1          -1</span></span>
 <span></span>
-<span><span class="va">Psi_sbp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/comp_sbp_basis.html">comp_sbp_basis</a></span><span class="op">(</span><span class="va">partition</span><span class="op">)</span></span>
+<span><span class="va">Psi_sbp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis</a></span><span class="op">(</span><span class="va">partition</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">Psi_sbp</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;           z1     z2     z3</span></span>
 <span><span class="co">#&gt; neut   0.289  0.816  0.000</span></span>
@@ -158,14 +158,14 @@ columns.</li>
 <code>-1</code>.</li>
 <li>The splits must be nested: each split divides a group created by an
 earlier split (or the whole set, for the first). Otherwise the balances
-are not orthogonal, and <code><a href="../reference/comp_sbp_basis.html">comp_sbp_basis()</a></code> says so:</li>
+are not orthogonal, and <code><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis()</a></code> says so:</li>
 </ul>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bad</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>neut <span class="op">=</span> <span class="fl">1</span>, lymph <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, mono <span class="op">=</span> <span class="fl">1</span>, eos <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>             <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span>,           <span class="co"># splits across the first split</span></span>
 <span>             <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">parts</span></span>
-<span><span class="fu"><a href="../reference/comp_sbp_basis.html">comp_sbp_basis</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error: The splits in `partition` are not nested.</span></span></code></pre></div>
 <p>The column order does not matter for the fit, only for the labels
 <code>z1</code>, <code>z2</code>, … .</p>
@@ -290,7 +290,7 @@ others.</p>
 <code>Q</code>.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Q</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/qraux.html" class="external-link">qr.Q</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/qr.html" class="external-link">qr</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">9</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">Psi_rot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/comp_ilr_basis.html">comp_ilr_basis</a></span><span class="op">(</span><span class="fl">4</span>, rotation <span class="op">=</span> <span class="va">Q</span>, parts <span class="op">=</span> <span class="va">parts</span><span class="op">)</span></span>
+<span><span class="va">Psi_rot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html" class="external-link">comp_ilr_basis</a></span><span class="op">(</span><span class="fl">4</span>, rotation <span class="op">=</span> <span class="va">Q</span>, parts <span class="op">=</span> <span class="va">parts</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">crossprod</a></span><span class="op">(</span><span class="va">Psi_rot</span><span class="op">)</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    z1 z2 z3</span></span>
 <span><span class="co">#&gt; z1  1  0  0</span></span>

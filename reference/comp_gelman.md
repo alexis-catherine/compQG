@@ -135,23 +135,23 @@ compQG(g$pooled, n_mc = 200)
 #>  VA_logratio[p2/p3]    0.220 2.38e-02  0.464 145
 #>  VA_logratio[p2/p4]    0.395 1.37e-01  0.736 223
 #>  VA_logratio[p3/p4]    0.237 2.64e-05  0.560 237
-#>        CVA_prop[p1]   24.968 1.67e+01 32.178 220
+#>        CVA_prop[p1]   24.968 1.67e+01 32.178 233
 #>        CVA_prop[p2]   30.441 1.99e+01 42.018 156
-#>        CVA_prop[p3]   25.519 1.53e+01 38.130 111
+#>        CVA_prop[p3]   25.526 1.53e+01 38.130 112
 #>        CVA_prop[p4]   43.749 2.57e+01 61.068 194
 #> 
 #> Heritability of proportions
 #>    parameter estimate  lower upper ess
-#>  h2_prop[p1]    0.402 0.1819 0.624 233
-#>  h2_prop[p2]    0.370 0.1376 0.635 230
-#>  h2_prop[p3]    0.161 0.0481 0.346 121
+#>  h2_prop[p1]    0.402 0.1819 0.625 233
+#>  h2_prop[p2]    0.370 0.1376 0.637 231
+#>  h2_prop[p3]    0.162 0.0481 0.346 121
 #>  h2_prop[p4]    0.214 0.0506 0.372 233
 #> 
 #> Genetic correlations of proportions (shaped by the unit sum)
 #>       parameter estimate  lower   upper ess
 #>  rG_prop[p1/p2]  -0.7807 -0.943 -0.5323 152
 #>  rG_prop[p1/p3]  -0.5256 -0.950 -0.0686 105
-#>  rG_prop[p1/p4]  -0.1999 -0.660  0.2532 177
+#>  rG_prop[p1/p4]  -0.2001 -0.660  0.2532 177
 #>  rG_prop[p2/p3]  -0.0954 -0.632  0.6016 132
 #>  rG_prop[p2/p4]  -0.2065 -0.657  0.3239 174
 #>  rG_prop[p3/p4]   0.2438 -0.336  0.9998 208

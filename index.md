@@ -82,7 +82,7 @@ vignettes (`browseVignettes("compQG")`):
 | Article | Covers |
 |----|----|
 | [Get started](https://alexisgarretson.com/compQG/articles/compQG.html) | a complete analysis in five steps |
-| [Compositional data](https://alexisgarretson.com/compQG/articles/compositional-primer.html) | closure, log-ratios, ilr coordinates and bases |
+| [Compositional data](https://alexisgarretson.com/compcore/articles/compositional-primer.html) | closure, log-ratios, ilr coordinates and bases |
 | [Reading the output](https://alexisgarretson.com/compQG/articles/reading-output.html) | every row of [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md), the two scales, plots |
 | [Custom bases](https://alexisgarretson.com/compQG/articles/custom-bases.html) | balances you choose, and their heritabilities |
 | [Priors and convergence](https://alexisgarretson.com/compQG/articles/priors-convergence.html) | priors, diagnostics, how long to run, what to report |

@@ -2,6 +2,21 @@
 
 ## compQG 0.0.0.9000
 
+### compcore
+
+- Transforms, zero replacement, input checks and log-ratio summaries now
+  come from the compcore package, which compQG shares with qtl2comp.
+  [`comp_ilr()`](https://alexisgarretson.com/compcore/reference/comp_ilr.html),
+  [`comp_ilr_inv()`](https://alexisgarretson.com/compcore/reference/comp_ilr.html),
+  [`comp_ilr_basis()`](https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html),
+  [`comp_sbp_basis()`](https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html),
+  [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html)
+  and
+  [`comp_to_proportion()`](https://alexisgarretson.com/compcore/reference/comp_to_proportion.html)
+  are re-exported, so existing code runs unchanged. The compositional
+  data primer moves to compcore:
+  [`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html).
+
 ### New features
 
 - [`comp_age_models()`](https://alexisgarretson.com/compQG/reference/comp_age_models.md)
@@ -73,9 +88,9 @@
 ### Renamed
 
 - `to_proportion_scale()` is now
-  [`comp_to_proportion()`](https://alexisgarretson.com/compQG/reference/comp_to_proportion.md)
+  [`comp_to_proportion()`](https://alexisgarretson.com/compcore/reference/comp_to_proportion.html)
   and `replace_zeros()` is now
-  [`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md),
+  [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html),
   so every function except
   [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md)
   itself starts with `comp_`, `fit_` or `simulate_`.

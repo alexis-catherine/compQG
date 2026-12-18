@@ -91,7 +91,7 @@ Three things to note before fitting:
   different composition from their shares of the milk.
 - There are no zeros. With real data, check with
   `colSums(milk[parts] == 0)`; see
-  [`vignette("compositional-primer")`](https://alexisgarretson.com/compQG/articles/compositional-primer.md).
+  [`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html).
 
 ## 3. A first try, and the warnings
 

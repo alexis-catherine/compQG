@@ -16,7 +16,7 @@ a part left out by mistake does not go unnoticed.
 A typical workflow:
 
 1.  Check and prepare the composition:
-    [`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md)
+    [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html)
     if there are zeros.
 
 2.  Fit the model:
@@ -33,10 +33,10 @@ A typical workflow:
 [`simulate_comp()`](https://alexisgarretson.com/compQG/reference/simulate_comp.md)
 generates data with known parameters, for examples, tests and power
 checks.
-[`comp_ilr()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md),
-[`comp_ilr_inv()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md)
+[`comp_ilr()`](https://alexisgarretson.com/compcore/reference/comp_ilr.html),
+[`comp_ilr_inv()`](https://alexisgarretson.com/compcore/reference/comp_ilr.html)
 and
-[`comp_ilr_basis()`](https://alexisgarretson.com/compQG/reference/comp_ilr_basis.md)
+[`comp_ilr_basis()`](https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html)
 give direct access to the transforms.
 
 ## Articles
@@ -46,7 +46,7 @@ Each is installed as a vignette and is also on the package website.
 - [`vignette("compQG")`](https://alexisgarretson.com/compQG/articles/compQG.md):
   get started, a complete analysis in five steps.
 
-- [`vignette("compositional-primer")`](https://alexisgarretson.com/compQG/articles/compositional-primer.md):
+- [`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html):
   closure, log-ratios, ilr coordinates, bases and zeros.
 
 - [`vignette("reading-output")`](https://alexisgarretson.com/compQG/articles/reading-output.md):

@@ -34,8 +34,7 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+<li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -437,7 +436,7 @@ transform, using Monte Carlo integration with <code>n_mc</code> draws
 which can be far off for rare parts; keep <code>"exact"</code> for
 results you report.</p>
 <p>You can run the same map yourself with
-<code><a href="../reference/comp_to_proportion.html">comp_to_proportion()</a></code>, for example at the posterior mean.
+<code><a href="https://alexisgarretson.com/compcore/reference/comp_to_proportion.html" class="external-link">comp_to_proportion()</a></code>, for example at the posterior mean.
 MCMCglmm stores each covariance matrix column by column in
 <code>fit$model$VCV</code>, first the k x k genetic matrix and then the
 residual matrix, with k = D - 1 coordinates:</p>
@@ -448,7 +447,7 @@ residual matrix, with k = D - 1 coordinates:</p>
 <span><span class="va">VR</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="va">V</span><span class="op">[</span><span class="va">k</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">k</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">]</span>, <span class="va">k</span>, <span class="va">k</span><span class="op">)</span></span>
 <span><span class="va">mu</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">model</span><span class="op">$</span><span class="va">Sol</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">k</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/comp_to_proportion.html">comp_to_proportion</a></span><span class="op">(</span><span class="va">mu</span>, <span class="va">VA</span>, <span class="va">VR</span>, <span class="va">fit</span><span class="op">$</span><span class="va">basis</span><span class="op">)</span><span class="op">$</span><span class="va">h2</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_to_proportion.html" class="external-link">comp_to_proportion</a></span><span class="op">(</span><span class="va">mu</span>, <span class="va">VA</span>, <span class="va">VR</span>, <span class="va">fit</span><span class="op">$</span><span class="va">basis</span><span class="op">)</span><span class="op">$</span><span class="va">h2</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  neut lymph  mono   eos</span></span>
 <span><span class="co">#&gt; 0.418 0.469 0.190 0.159</span></span></code></pre></div>
 <p>That is one plug-in value per part, at the intercept rather than

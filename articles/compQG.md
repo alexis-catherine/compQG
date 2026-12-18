@@ -217,7 +217,7 @@ results about the parts.
 
 | Article | Read it when you want to |
 |----|----|
-| [`vignette("compositional-primer")`](https://alexisgarretson.com/compQG/articles/compositional-primer.md) | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
+| [`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html) | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
 | [`vignette("reading-output")`](https://alexisgarretson.com/compQG/articles/reading-output.md) | interpret every row of [`compQG()`](https://alexisgarretson.com/compQG/reference/compQG.md), the two scales, and the closure-free genetic correlations |
 | [`vignette("custom-bases")`](https://alexisgarretson.com/compQG/articles/custom-bases.md) | choose your own balances and report their heritabilities |
 | [`vignette("priors-convergence")`](https://alexisgarretson.com/compQG/articles/priors-convergence.md) | choose a prior, check convergence and decide how long to run |

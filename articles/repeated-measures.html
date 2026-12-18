@@ -34,8 +34,7 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+<li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -327,7 +326,7 @@ fit in that basis and ask for coordinates (see
 <span>  mono_vs_eos         <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">partition</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">parts</span></span>
 <span><span class="va">fit_rep_sbp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_comp_animal.html">fit_comp_animal</a></span><span class="op">(</span><span class="va">dat</span>, <span class="va">parts</span>, <span class="va">ped</span>, repeated <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>                               basis <span class="op">=</span> <span class="fu"><a href="../reference/comp_sbp_basis.html">comp_sbp_basis</a></span><span class="op">(</span><span class="va">partition</span><span class="op">)</span>,</span>
+<span>                               basis <span class="op">=</span> <span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis</a></span><span class="op">(</span><span class="va">partition</span><span class="op">)</span>,</span>
 <span>                               nitt <span class="op">=</span> <span class="fl">23000</span>, burnin <span class="op">=</span> <span class="fl">3000</span>, thin <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">s_sbp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compQG.html">compQG</a></span><span class="op">(</span><span class="va">fit_rep_sbp</span>, seed <span class="op">=</span> <span class="fl">1</span>, coords <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">s_sbp</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"_coord\\["</span>, <span class="va">s_sbp</span><span class="op">$</span><span class="va">parameter</span><span class="op">)</span> <span class="op">&amp;</span></span>

@@ -31,11 +31,13 @@ quick(dz, parts, ped)
 ```
 
 A zero has no log-ratio. Replace zeros with
-[`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md),
+[`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html),
 as the message suggests, and check that results hold for other values of
-`delta` or with `method = "squeeze"`. If one part is zero in many
+`delta` or with `method = "squeeze"`. With counts, a `delta` near 0.65
+divided by a typical row total is a sensible default; much smaller
+values lower heritability estimates. If one part is zero in many
 records, consider merging it with a related part. See
-[`vignette("compositional-primer")`](https://alexisgarretson.com/compQG/articles/compositional-primer.md),
+[`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html),
 section 7.
 
 ### Rows that do not sum to 1

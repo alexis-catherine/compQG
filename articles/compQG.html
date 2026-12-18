@@ -34,8 +34,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+<li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -259,7 +258,7 @@ heritable log-contrast.</li>
 </ul>
 <p>Because the data are simulated, we can compare with the truth:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/comp_to_proportion.html">comp_to_proportion</a></span><span class="op">(</span><span class="va">truth</span><span class="op">$</span><span class="va">mu</span>, <span class="va">truth</span><span class="op">$</span><span class="va">VA</span>, <span class="va">truth</span><span class="op">$</span><span class="va">VR</span>, <span class="va">truth</span><span class="op">$</span><span class="va">basis</span><span class="op">)</span><span class="op">$</span><span class="va">h2</span>, <span class="fl">2</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://alexisgarretson.com/compcore/reference/comp_to_proportion.html" class="external-link">comp_to_proportion</a></span><span class="op">(</span><span class="va">truth</span><span class="op">$</span><span class="va">mu</span>, <span class="va">truth</span><span class="op">$</span><span class="va">VA</span>, <span class="va">truth</span><span class="op">$</span><span class="va">VR</span>, <span class="va">truth</span><span class="op">$</span><span class="va">basis</span><span class="op">)</span><span class="op">$</span><span class="va">h2</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  neut lymph  mono   eos</span></span>
 <span><span class="co">#&gt;  0.40  0.46  0.20  0.15</span></span></code></pre></div>
 </div>
@@ -290,7 +289,7 @@ on the ilr coordinate scale (the “traits” <code>z1</code>,
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code><a href="../articles/compositional-primer.html">vignette("compositional-primer")</a></code></td>
+<td><code><a href="https://alexisgarretson.com/compcore/articles/compositional-primer.html" class="external-link">vignette("compositional-primer", package = "compcore")</a></code></td>
 <td>understand closure, log-ratios, ilr coordinates and why the basis
 does not matter</td>
 </tr>

@@ -54,7 +54,7 @@ fit_comp_animal(
   counts). Rows are rescaled to sum to 1, with a warning giving the
   range of row sums. List every part, including any remainder such as
   water in milk. Zeros are an error; see
-  [`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md).
+  [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html).
 
 - pedigree:
 
@@ -125,9 +125,9 @@ fit_comp_animal(
 - basis:
 
   ilr basis from
-  [`comp_ilr_basis()`](https://alexisgarretson.com/compQG/reference/comp_ilr_basis.md)
+  [`comp_ilr_basis()`](https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html)
   or
-  [`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md),
+  [`comp_sbp_basis()`](https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html),
   matched to `parts` by row name (row names that do not match the parts
   are an error; a basis without row names is used in the order of
   `parts`). Default: the pivot basis. Only the coordinate summaries

@@ -4,8 +4,6 @@
 
 - [Get started with
   compQG](https://alexisgarretson.com/compQG/articles/compQG.md):
-- [Compositional
-  data](https://alexisgarretson.com/compQG/articles/compositional-primer.md):
 - [Reading the
   output](https://alexisgarretson.com/compQG/articles/reading-output.md):
 

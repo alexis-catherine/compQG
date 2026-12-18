@@ -50,17 +50,14 @@ Check the chain and the influence of the prior.
 Log-ratio transforms, bases, zero replacement and the map from the ilr
 scale to the proportion scale.
 
-- [`comp_ilr()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md)
-  [`comp_ilr_inv()`](https://alexisgarretson.com/compQG/reference/comp_ilr.md)
-  : Isometric log-ratio transform and its inverse
-- [`comp_ilr_basis()`](https://alexisgarretson.com/compQG/reference/comp_ilr_basis.md)
-  : Orthonormal ilr basis
-- [`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md)
-  : Balance basis from a sequential binary partition
-- [`comp_replace_zeros()`](https://alexisgarretson.com/compQG/reference/comp_replace_zeros.md)
-  : Replace zeros in a composition
-- [`comp_to_proportion()`](https://alexisgarretson.com/compQG/reference/comp_to_proportion.md)
-  : Genetic parameters on the proportion scale
+- [`reexports`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_ilr`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_ilr_inv`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_ilr_basis`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_sbp_basis`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_replace_zeros`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  [`comp_to_proportion`](https://alexisgarretson.com/compQG/reference/reexports.md)
+  : Objects exported from other packages
 
 ## Simulation
 

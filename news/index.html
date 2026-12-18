@@ -19,8 +19,7 @@
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/compositional-primer.html">Compositional data</a></li>
-    <li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/reading-output.html">Reading the output</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Modelling</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-bases.html">Custom bases</a></li>
@@ -52,6 +51,10 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="compqg-0009000">compQG 0.0.0.9000<a class="anchor" aria-label="anchor" href="#compqg-0009000"></a></h2>
 <div class="section level3">
+<h3 id="compcore-0-0-0-9000">compcore<a class="anchor" aria-label="anchor" href="#compcore-0-0-0-9000"></a></h3>
+<ul><li>Transforms, zero replacement, input checks and log-ratio summaries now come from the compcore package, which compQG shares with qtl2comp. <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr.html" class="external-link">comp_ilr()</a></code>, <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr.html" class="external-link">comp_ilr_inv()</a></code>, <code><a href="https://alexisgarretson.com/compcore/reference/comp_ilr_basis.html" class="external-link">comp_ilr_basis()</a></code>, <code><a href="https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html" class="external-link">comp_sbp_basis()</a></code>, <code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code> and <code><a href="https://alexisgarretson.com/compcore/reference/comp_to_proportion.html" class="external-link">comp_to_proportion()</a></code> are re-exported, so existing code runs unchanged. The compositional data primer moves to compcore: <code><a href="https://alexisgarretson.com/compcore/articles/compositional-primer.html" class="external-link">vignette("compositional-primer", package = "compcore")</a></code>.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="new-features-0-0-0-9000">New features<a class="anchor" aria-label="anchor" href="#new-features-0-0-0-9000"></a></h3>
 <ul><li>
 <code><a href="../reference/comp_age_models.html">comp_age_models()</a></code> refits a random regression model for each genetic and permanent-environment polynomial degree, with and without residual matrices by age class, and ranks the fits by a DIC that integrates out the random effects (MCMCglmm’s own DIC conditions on them and favours overly rich models).</li>
@@ -80,7 +83,7 @@
 <div class="section level3">
 <h3 id="renamed-0-0-0-9000">Renamed<a class="anchor" aria-label="anchor" href="#renamed-0-0-0-9000"></a></h3>
 <ul><li>
-<code>to_proportion_scale()</code> is now <code><a href="../reference/comp_to_proportion.html">comp_to_proportion()</a></code> and <code>replace_zeros()</code> is now <code><a href="../reference/comp_replace_zeros.html">comp_replace_zeros()</a></code>, so every function except <code><a href="../reference/compQG.html">compQG()</a></code> itself starts with <code>comp_</code>, <code>fit_</code> or <code>simulate_</code>.</li>
+<code>to_proportion_scale()</code> is now <code><a href="https://alexisgarretson.com/compcore/reference/comp_to_proportion.html" class="external-link">comp_to_proportion()</a></code> and <code>replace_zeros()</code> is now <code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code>, so every function except <code><a href="../reference/compQG.html">compQG()</a></code> itself starts with <code>comp_</code>, <code>fit_</code> or <code>simulate_</code>.</li>
 </ul></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

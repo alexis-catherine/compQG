@@ -63,7 +63,7 @@ comp_posterior(
   If `TRUE`, add the heritability of each ilr coordinate,
   `h2_coord[...]`, and their genetic correlations, `rG_coord[...]`.
   These depend on the basis; use a basis from
-  [`comp_sbp_basis()`](https://alexisgarretson.com/compQG/reference/comp_sbp_basis.md).
+  [`comp_sbp_basis()`](https://alexisgarretson.com/compcore/reference/comp_sbp_basis.html).
 
 - logratios:
 

@@ -254,7 +254,7 @@ uses a first-order approximation, which can be far off for rare parts;
 keep `"exact"` for results you report.
 
 You can run the same map yourself with
-[`comp_to_proportion()`](https://alexisgarretson.com/compQG/reference/comp_to_proportion.md),
+[`comp_to_proportion()`](https://alexisgarretson.com/compcore/reference/comp_to_proportion.html),
 for example at the posterior mean. MCMCglmm stores each covariance
 matrix column by column in `fit$model$VCV`, first the k x k genetic
 matrix and then the residual matrix, with k = D - 1 coordinates:
