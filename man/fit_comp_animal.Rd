@@ -44,8 +44,10 @@ fit_comp_animal(
 \item{parts}{Columns of \code{data} holding the composition (proportions,
 percentages or counts). Rows are rescaled to sum to 1, with a warning
 giving the range of row sums. List every part, including any
-remainder such as water in milk. Zeros are an error; see
-\code{\link[=comp_replace_zeros]{comp_replace_zeros()}}.}
+remainder such as water in milk. At least three parts are needed.
+Zeros are an error; see \code{\link[=comp_replace_zeros]{comp_replace_zeros()}}. Parts that are
+proportional to each other (the same log-ratio in every record) are an
+error too: merge them or keep one.}
 
 \item{pedigree}{Data frame of id, dam and sire. Columns named \code{dam} and
 \code{sire} are found by name; otherwise the first three columns are used.

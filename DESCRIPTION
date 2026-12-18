@@ -22,7 +22,7 @@ Depends:
     R (>= 4.1.0)
 Imports:
     coda,
-    compcore,
+    compcore (>= 0.0.0.9001),
     graphics,
     grDevices,
     MASS,

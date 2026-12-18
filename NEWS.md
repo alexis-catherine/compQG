@@ -2,6 +2,16 @@
 
 ## compcore
 
+* `fit_comp_animal()` now stops before MCMCglmm, with a message that says
+  what is wrong, when two parts are proportional to each other or every
+  record has the same composition (before, the first fitted silently with
+  near-zero genetic variance for every coordinate, and the second failed
+  inside MCMCglmm), when `parts` has duplicates, when there are only two
+  parts, or when there are fewer than 10 records. Fewer than 30 records
+  gives a warning. It needs compcore 0.0.0.9001, whose input checks also
+  catch infinite values, all-zero rows, a bad `delta` and duplicated part
+  names.
+
 * Transforms, zero replacement, input checks and log-ratio summaries now
   come from the compcore package, which compQG shares with qtl2comp.
   `comp_ilr()`, `comp_ilr_inv()`, `comp_ilr_basis()`, `comp_sbp_basis()`,

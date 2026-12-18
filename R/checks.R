@@ -137,3 +137,37 @@ check_relmat <- function(relmat) {
   Ainv <- methods::as(Matrix::Matrix(Ainv, sparse = TRUE), "generalMatrix")
   list(ids = as_id(ids), Ainv = Ainv, type = "matrix")
 }
+
+# `parts`: distinct column names, at least three. With two parts there is
+# one log-ratio, which is an ordinary univariate trait.
+check_parts <- function(parts) {
+  if (!is.character(parts) || anyNA(parts) || any(parts == "")) {
+    stop("`parts` must be column names of `data`.", call. = FALSE)
+  }
+  dup <- unique(parts[duplicated(parts)])
+  if (length(dup)) {
+    stop("`parts` has duplicates: ", paste(dup, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  if (length(parts) < 3) {
+    stop("fit_comp_animal() needs at least 3 parts. With 2 parts, a and b, ",
+         "there is a single log-ratio: fit log(a/b) as one Gaussian trait, ",
+         "for example with MCMCglmm().", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# Enough records for a variance-component model: stop below 10, warn
+# below 30.
+check_record_count <- function(n) {
+  if (n < 10) {
+    stop("Only ", n, " record(s); fit_comp_animal() needs at least 10, and ",
+         "many more for useful estimates of variance components.",
+         call. = FALSE)
+  }
+  if (n < 30) {
+    warning("Only ", n, " records: variance components will be estimated ",
+            "very poorly.", call. = FALSE)
+  }
+  invisible(TRUE)
+}

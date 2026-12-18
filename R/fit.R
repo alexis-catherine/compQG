@@ -19,8 +19,10 @@
 #' @param parts Columns of `data` holding the composition (proportions,
 #'   percentages or counts). Rows are rescaled to sum to 1, with a warning
 #'   giving the range of row sums. List every part, including any
-#'   remainder such as water in milk. Zeros are an error; see
-#'   [comp_replace_zeros()].
+#'   remainder such as water in milk. At least three parts are needed.
+#'   Zeros are an error; see [comp_replace_zeros()]. Parts that are
+#'   proportional to each other (the same log-ratio in every record) are an
+#'   error too: merge them or keep one.
 #' @param pedigree Data frame of id, dam and sire. Columns named `dam` and
 #'   `sire` are found by name; otherwise the first three columns are used.
 #'   Unknown parents are `0`, `""` or `NA`. Missing founders are added and
@@ -213,6 +215,7 @@ fit_comp_animal <- function(data, parts, pedigree = NULL, id = "animal",
     stop("Columns not found in `data`: ",
          paste(missing_cols, collapse = ", "), call. = FALSE)
   }
+  check_parts(parts)
   if (is.null(pedigree) == is.null(relmat)) {
     stop("Give either `pedigree` or `relmat`.", call. = FALSE)
   }
@@ -312,6 +315,10 @@ fit_comp_animal <- function(data, parts, pedigree = NULL, id = "animal",
   rownames(basis) <- parts
   attr(basis, "contrasts") <- contrast_labels(basis)
   Z <- comp_ilr(Y, basis)
+  check_record_count(nrow(Z))
+  # A log-ratio that is the same in every record has zero variance, which
+  # breaks the prior and the sampler without a clear error.
+  check_logratio_variance(Y, arg = "data[parts]")
   k <- D - 1
   resp <- paste0("z", seq_len(k))
 
