@@ -65,7 +65,6 @@ articles:
   navbar: ~
   contents:
   - compQG
-  - '`compositional-primer`'
   - '`reading-output`'
 - title: Modelling
   navbar: Modelling

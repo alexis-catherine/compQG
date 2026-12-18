@@ -129,7 +129,7 @@ fit, and `compQG()` for results about the parts.
 
 | Article | Read it when you want to |
 | --- | --- |
-| `vignette("compositional-primer")` | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
+| `vignette("compositional-primer", package = "compcore")` | understand closure, log-ratios, ilr coordinates and why the basis does not matter |
 | `vignette("reading-output")` | interpret every row of `compQG()`, the two scales, and the closure-free genetic correlations |
 | `vignette("custom-bases")` | choose your own balances and report their heritabilities |
 | `vignette("priors-convergence")` | choose a prior, check convergence and decide how long to run |

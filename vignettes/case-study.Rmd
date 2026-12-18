@@ -102,7 +102,7 @@ Three things to note before fitting:
   change every log-ratio, because their shares of the solids are a
   different composition from their shares of the milk.
 * There are no zeros. With real data, check with
-  `colSums(milk[parts] == 0)`; see `vignette("compositional-primer")`.
+  `colSums(milk[parts] == 0)`; see `vignette("compositional-primer", package = "compcore")`.
 
 ## 3. A first try, and the warnings
 

@@ -35,7 +35,7 @@ direct access to the transforms.
 Each is installed as a vignette and is also on the package website.
 \itemize{
 \item \code{vignette("compQG")}: get started, a complete analysis in five steps.
-\item \code{vignette("compositional-primer")}: closure, log-ratios, ilr
+\item \code{vignette("compositional-primer", package = "compcore")}: closure, log-ratios, ilr
 coordinates, bases and zeros.
 \item \code{vignette("reading-output")}: every row of \code{\link[=compQG]{compQG()}}, the log-ratio
 and proportion scales, plots and tidy output.

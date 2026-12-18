@@ -14,7 +14,7 @@ vignette: >
 
 You never *need* to choose an ilr basis: every summary `compQG()` reports
 by default is the same whatever basis the model was fitted in (see
-`vignette("compositional-primer")`, section 5). Sometimes the
+`vignette("compositional-primer", package = "compcore")`, section 5). Sometimes the
 coordinates themselves are of interest, for example the heritability of
 the balance between myeloid and lymphoid cells. That needs a basis in
 which one coordinate is that balance.

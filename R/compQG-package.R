@@ -26,7 +26,7 @@
 #' @section Articles:
 #' Each is installed as a vignette and is also on the package website.
 #' * `vignette("compQG")`: get started, a complete analysis in five steps.
-#' * `vignette("compositional-primer")`: closure, log-ratios, ilr
+#' * `vignette("compositional-primer", package = "compcore")`: closure, log-ratios, ilr
 #'   coordinates, bases and zeros.
 #' * `vignette("reading-output")`: every row of [compQG()], the log-ratio
 #'   and proportion scales, plots and tidy output.
