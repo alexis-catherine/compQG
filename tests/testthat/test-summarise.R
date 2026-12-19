@@ -174,3 +174,16 @@ test_that("evolvability rows: log-ratio V_A and CV_A of proportions", {
   expect_equal(unname(s[paste0("CVA_prop[", c("p1", "p2", "p3"), "]")]),
                unname(100 * sqrt(diag(bt$VA)) / bt$mean))
 })
+
+test_that("compcore::comp_vc_summary() agrees with the summaries here", {
+  tp <- comp_params(c(0.5, 0.3, 0.15, 0.05), structure = "pleio")
+  s <- compQG:::comp_summaries(tp$mu, list(animal = tp$VA, units = tp$VR),
+                               tp$basis, "delta")
+  v <- compcore::comp_vc_summary(tp$VA, tp$VR, tp$basis)
+  shared <- intersect(names(v), names(s))
+  expect_true(all(c("h2_min", "h2_max", "gmax_share") %in% shared))
+  expect_true(any(grepl("^h2_logratio", shared)))
+  gm <- grepl("^gmax\\[", shared)
+  expect_equal(v[shared[!gm]], s[shared[!gm]])
+  expect_equal(abs(sum(v[shared[gm]] * s[shared[gm]])), 1)
+})
