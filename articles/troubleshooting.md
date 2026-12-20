@@ -40,6 +40,14 @@ records, consider merging it with a related part. See
 [`vignette("compositional-primer", package = "compcore")`](https://alexisgarretson.com/compcore/articles/compositional-primer.html),
 section 7.
 
+Estimated proportions, such as cell-type fractions from deconvolution,
+often have no exact zeros but many values near 1e-6. No error is raised,
+yet those values give extreme log-ratios that can drive the fit. Setting
+`below_delta = TRUE` in
+[`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html)
+treats every value below `delta` as a zero; compare the results with and
+without it.
+
 ### Rows that do not sum to 1
 
 ``` r

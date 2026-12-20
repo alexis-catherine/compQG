@@ -113,6 +113,13 @@ values lower heritability estimates. If one part is zero in many
 records, consider merging it with a related part. See
 <code><a href="https://alexisgarretson.com/compcore/articles/compositional-primer.html" class="external-link">vignette("compositional-primer", package = "compcore")</a></code>,
 section 7.</p>
+<p>Estimated proportions, such as cell-type fractions from
+deconvolution, often have no exact zeros but many values near 1e-6. No
+error is raised, yet those values give extreme log-ratios that can drive
+the fit. Setting <code>below_delta = TRUE</code> in
+<code><a href="https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html" class="external-link">comp_replace_zeros()</a></code> treats every value below
+<code>delta</code> as a zero; compare the results with and without
+it.</p>
 </div>
 <div class="section level3">
 <h3 id="rows-that-do-not-sum-to-1">Rows that do not sum to 1<a class="anchor" aria-label="anchor" href="#rows-that-do-not-sum-to-1"></a>

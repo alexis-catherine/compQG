@@ -4,6 +4,15 @@
 
 ### compcore
 
+- Needs compcore 0.0.0.9002.
+  [`comp_replace_zeros()`](https://alexisgarretson.com/compcore/reference/comp_replace_zeros.html)
+  gains `below_delta`, which also replaces values below `delta`, for
+  estimated proportions that have near-zeros but no exact zeros; the
+  troubleshooting article says when to use it. compcore also adds
+  `comp_vc_summary()`, which gives trace heritability, the heritability
+  range, g_max and pairwise log-ratio summaries from any `VA` and `VR`,
+  for use outside MCMCglmm.
+
 - [`fit_comp_animal()`](https://alexisgarretson.com/compQG/reference/fit_comp_animal.md)
   now stops before MCMCglmm, with a message that says what is wrong,
   when two parts are proportional to each other or every record has the
