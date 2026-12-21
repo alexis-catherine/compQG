@@ -108,6 +108,15 @@ Not yet built; suggestions and use cases are welcome in the issues.
 * A faster back end (for example BLUPF90) for very large data sets.
 * A SummarizedExperiment interface for microbiome data.
 
+## Related packages
+
+Sibling packages: [compcore](https://alexisgarretson.com/compcore/)
+(the shared log-ratio transforms, zero replacement and summaries that
+compQG re-exports), [qtl2comp](https://alexisgarretson.com/qtl2comp/)
+(QTL mapping of compositions with R/qtl2) and
+[rrQG](https://alexisgarretson.com/rrQG/) (random regression for
+non-compositional traits).
+
 ## Citation
 
 `citation("compQG")` gives the reference to cite. Please also cite
