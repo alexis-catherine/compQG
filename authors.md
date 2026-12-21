@@ -4,7 +4,8 @@
 
 - **Alexis Garretson**. Author, maintainer.
 
-- **Aaron Quinlan**. Contributor.
+- **Aaron Quinlan**. Author, contributor.
+  [](https://orcid.org/0000-0003-1756-0859)
 
 ## Citation
 
