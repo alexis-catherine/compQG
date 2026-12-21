@@ -4,7 +4,8 @@ Version: 0.0.0.9000
 Authors@R: c(
     person("Alexis", "Garretson", email = "alexis.garretson@genetics.utah.edu",
            role = c("aut", "cre")),
-    person("Aaron", "Quinlan", role = "ctb")
+    person("Aaron", "Quinlan", role = c("aut", "ctb"),
+	   comment = c(ORCID = "0000-0003-1756-0859"))
     )
 Description: Fits multivariate animal models to compositional traits
     (parts of a whole, such as proportions, percentages or counts, which are
