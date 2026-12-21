@@ -142,19 +142,19 @@ compQG(g$pooled, n_mc = 200)
 #> 
 #> Heritability of proportions
 #>    parameter estimate  lower upper ess
-#>  h2_prop[p1]    0.403 0.1819 0.621 234
-#>  h2_prop[p2]    0.370 0.1323 0.635 214
-#>  h2_prop[p3]    0.163 0.0481 0.346 120
-#>  h2_prop[p4]    0.213 0.0555 0.375 256
+#>  h2_prop[p1]    0.402 0.1819 0.621 234
+#>  h2_prop[p2]    0.370 0.1323 0.635 213
+#>  h2_prop[p3]    0.163 0.0481 0.346 119
+#>  h2_prop[p4]    0.213 0.0528 0.374 255
 #> 
 #> Genetic correlations of proportions (shaped by the unit sum)
 #>       parameter estimate  lower   upper ess
-#>  rG_prop[p1/p2]  -0.7818 -0.943 -0.5333 148
+#>  rG_prop[p1/p2]  -0.7818 -0.943 -0.5338 148
 #>  rG_prop[p1/p3]  -0.5243 -0.927 -0.0493 104
-#>  rG_prop[p1/p4]  -0.2004 -0.672  0.2430 178
+#>  rG_prop[p1/p4]  -0.2007 -0.672  0.2430 178
 #>  rG_prop[p2/p3]  -0.0964 -0.632  0.5991 132
 #>  rG_prop[p2/p4]  -0.2069 -0.661  0.3208 175
-#>  rG_prop[p3/p4]   0.2429 -0.336  0.9999 208
+#>  rG_prop[p3/p4]   0.2431 -0.336  0.9999 208
 #> 
 #> Monte Carlo seed: 1500598340
 #> Some effective sample sizes are below 400.

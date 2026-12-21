@@ -4,6 +4,8 @@
 
 - **Alexis Garretson**. Author, maintainer.
 
+- **Aaron Quinlan**. Contributor.
+
 ## Citation
 
 Source:
