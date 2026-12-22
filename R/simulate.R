@@ -331,7 +331,7 @@ simulate_comp <- function(pedigree, params = comp_params(), counts = NULL,
     colnames(C) <- colnames(Y)
     Y <- suppressMessages(comp_replace_zeros(closure(C), delta))
   }
-  colnames(Y) <- names(params$centre)
+  dimnames(Y) <- list(NULL, names(params$centre))
   out <- data.frame(animal = ped$animal[keep][ind], stringsAsFactors = FALSE)
   if (n_records > 1) out$record <- rec
   if (!is.null(ages)) out$age <- ages[rec]
